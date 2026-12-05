@@ -1,0 +1,43 @@
+=== Senzor picături (Uno, LDR) ===
+5V ──220Ω──►|── GND            5V ── LDR ──┬── A0
+     LED alb/roșu                         │
+                                        10kΩ
+                                          │
+                                         GND
+
+=== Senzor picături / aer (ESP32, IR) ===
+3V3 ──68Ω──►|── GND          3V3 ──10kΩ──┬── GPIO1
+        LED IR 940nm                    │
+                                  C  fototranzistor
+                                  E ── GND
+
+=== Celulă de sarcină + HX711 ===
+Celulă: Roșu→E+  Negru→E-  Alb→A-  Verde→A+   (pe modulul HX711)
+HX711:  VCC→3V3  GND→GND  DT→GPIO4  SCK→GPIO5
+
+=== NTC (infiltrație) ===
+3V3 ──10kΩ──┬── GPIO6        (la fel pentru NTC2 pe GPIO7)
+            NTC 10k
+            │
+           GND
+
+=== Impedanță (electrozi) ===
+GPIO9 ──10kΩ──||1µF──┬── electrod A (lângă branulă)
+                     └── GPIO8 (ADC)
+                         electrod B ── 1,65 V (la 3–4 cm)
+
+=== Bancul de test ===
+   [cârlig stativ]
+        │
+   [celulă de sarcină]  ← HX711
+        │
+   [pungă 500 ml]          ~1 m deasupra brațului
+        │
+   [camera de picurare]  ← clip IR picături
+        │
+   [tub] ← clip IR aer
+        │
+   [servo + nicovală]
+        │
+   [branulă] → „venă” în braț → pahar de colectare (mai jos)
+               + 2 NTC + 2 electrozi lângă branulă
