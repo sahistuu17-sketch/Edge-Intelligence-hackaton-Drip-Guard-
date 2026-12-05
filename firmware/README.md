@@ -1,5 +1,15 @@
 # Firmware
 
+**Versiunea de hackathon v3 (5 decembrie seara): Uno + ESP32, fără cântar și fără senzori de temperatură; focus pe debit precis.** Pașii completi, protocolul și testele: [`../docs/montaj.md`](../docs/montaj.md). Schema: [Uno](../hardware/wiring/breadboard_placa1_uno_fara_scurgere.png), [LCD](../hardware/wiring/breadboard_placa2_lcd.png), [ESP32-S3](../hardware/wiring/breadboard_placa3_esp32s3_v3_flux.png).
+
+| Placă | Sketch |
+|---|---|
+| Arduino Uno | `uno/dripguard_uno_kit/` (punga de 250 ml, `WITH_ESP32 1`) |
+| ESP32 | `esp32/dripguard_bridge/` (AI pe cip, Wi-Fi, ntfy; modelul în `dg_model.h`) |
+| Teste pe piese | `tests/test_*` (Uno: joystick, servo, picături, aer, buzzer/releu, LCD, legătura; ESP32: legătura, Wi-Fi) |
+
+Secțiunile de mai jos descriu prima variantă (`uno/dripguard_uno/` și `esp32/dripguard_esp32/`, cu cântar HX711) și rămân doar ca referință.
+
 Regula de aur: **o piesă odată.** Legați o piesă, urcați sketch-ul ei de test din `tests/`, vedeți în Serial Plotter că merge, apoi treceți la următoarea.
 
 ## Etapa 1: Arduino Uno (`uno/dripguard_uno/`)

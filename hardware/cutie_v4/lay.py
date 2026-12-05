@@ -1,0 +1,47 @@
+import matplotlib;matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle,Circle,FancyBboxPatch
+fig,axs=plt.subplots(1,2,figsize=(16,7.2),gridspec_kw={'width_ratios':[1.25,1]})
+def box(ax,x,y,w,h,txt,c,fs=10,tc='black'):
+    ax.add_patch(FancyBboxPatch((x,y),w,h,boxstyle="round,pad=0,rounding_size=3",fc=c,ec='#333',lw=1.2))
+    ax.text(x+w/2,y+h/2,txt,ha='center',va='center',fontsize=fs,color=tc,wrap=True)
+# --- vedere de sus, capacul scos ---
+ax=axs[0];ax.set_title('Interior, văzut de sus (capacul scos) · Pawbol 190×140×70 mm',fontsize=13,weight='bold')
+ax.add_patch(Rectangle((0,0),190,140,fc='#eceff1',ec='#37474f',lw=3))
+ax.add_patch(Rectangle((5,5),180,130,fc='none',ec='#90a4ae',lw=1,ls='--'))
+box(ax,10,10,140,68,'powerbank 10000 mAh\n(~140×68×15 mm), pe fund, prins cu velcro\n(intră lângă plăci, nu e nevoie de etaj)','#ffe082',10)
+box(ax,12,82,69,53,'Arduino Uno\n69×53','#4fc3f7',10)
+box(ax,86,82,62,50,'breadboard mic\n(jumătate)\nLDR + rezistențe','#fafafa',9)
+box(ax,152,92,28,40,'ESP32-S3\n(pe muchie)','#a5d6a7',8)
+box(ax,152,40,33,35,'ULN2003\n35×32','#ef9a9a',9)
+box(ax,156,8,25,25,'releu\n+ buzzer','#ce93d8',8)
+# găuri
+for (x,y,t) in [(190,57,'presetupă: cablul\nmotorului (5 fire)\nși senzorii LDR'),(190,20,'USB-C\npowerbank')]:
+    ax.add_patch(Circle((x,y),5,fc='white',ec='red',lw=2));ax.annotate(t,(x,y),(205,y),fontsize=9,va='center',arrowprops=dict(arrowstyle='-',color='red'),annotation_clip=False)
+ax.annotate('USB Uno (programare)\n→ gaură în perete',(0,108),(-62,108),fontsize=9,va='center',arrowprops=dict(arrowstyle='-',color='red'),annotation_clip=False)
+ax.add_patch(Circle((0,108),5,fc='white',ec='red',lw=2))
+ax.set_xlim(-70,250);ax.set_ylim(-8,150);ax.set_aspect('equal');ax.axis('off')
+# --- vedere din față, pe stativ ---
+ax=axs[1];ax.set_title('Pe stativ, din față',fontsize=13,weight='bold')
+ax.add_patch(Rectangle((6,0),6,230,fc='#78909c'))
+ax.text(9,232,'stativ',ha='center',fontsize=9)
+box(ax,20,20,70,140,'','#eceff1')
+ax.text(55,150,'CUTIA\n(capac în față)',ha='center',va='top',fontsize=10,weight='bold')
+box(ax,27,95,56,24,'LCD 16×2\n(fereastră 72×25)','#9bbf3a',8)
+ax.add_patch(Circle((55,70),9,fc='#424242'));ax.text(55,55,'joystick (gaură Ø22)',ha='center',fontsize=8)
+ax.add_patch(Circle((42,35),3,fc='#4caf50'));ax.add_patch(Circle((55,35),3,fc='#ffb300'));ax.add_patch(Circle((68,35),3,fc='#e53935'))
+ax.text(12,90,'2 coliere /\nbridă pe\nstativ',fontsize=8,ha='center',rotation=90)
+# partea udă: în dreapta cutiei, în afara ei
+ax.add_patch(Rectangle((112,175),14,40,fc='#e3f2fd',ec='#1565c0',lw=1.5));ax.text(128,205,'camera de\npicurare',fontsize=8)
+box(ax,103,165,32,12,'LDR + LED','#fff59d',7)
+ax.text(140,172,'senzor picături\n(cutiuță neagră,\nprintată sau carton)',fontsize=8,va='center')
+ax.plot([119,119],[175,40],color='#1565c0',lw=2.5)
+box(ax,100,100,38,38,'clema voastră\ncu came\n(gri)','#b0bec5',8)
+ax.add_patch(Rectangle((106,78),26,22,fc='#ffd54f',ec='#333'));ax.text(119,89,'28BYJ-48',ha='center',fontsize=7)
+ax.text(142,118,'prinsă cu 2 șuruburi\npe peretele drept\nal cutiei (cu un\ndistanțier), tubul\ntrece prin canal',fontsize=8,va='center')
+box(ax,103,55,32,12,'senzor aer','#fff59d',7)
+box(ax,108,30,22,18,'rolă\nclasică','#cfd8dc',7)
+ax.text(142,39,'rola clasică rămâne\nsub DripGuard,\ncomplet deschisă\n(rezerva analogică)',fontsize=8,va='center')
+ax.annotate('',(90,110),(100,110),arrowprops=dict(arrowstyle='<->',color='red'))
+ax.set_xlim(0,215);ax.set_ylim(0,240);ax.set_aspect('equal');ax.axis('off')
+plt.tight_layout();plt.savefig('cutie_v4_doza_pawbol.png',dpi=130)

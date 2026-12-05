@@ -1,10 +1,12 @@
+#include <dummy.h>
+
 // DripGuard v0.1 — ESP32-S3, Arduino core 3.x
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <WebSocketsServer.h>
 #include <ESP32Servo.h>
-#include "HX711.h"
+//#include "HX711.h"
 
 // ---------- pini ----------
 #define PIN_DROP      1
@@ -43,7 +45,7 @@ float DT_INFILTR = 1.5;   // °C, referință minus branulă
 float Z_DROP_PCT = 15;    // % scădere a amplitudinii față de baseline
 float Z_OPEN     = 1800;  // amplitudine cu electrodul în aer
 
-HX711 scale;
+
 Servo servo;
 WebSocketsServer ws(81);
 

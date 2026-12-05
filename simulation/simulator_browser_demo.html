@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulator DripGuard demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: un monitor de perfuzie la patul pacientului, clinic și calm
+   IDEA două stative una lângă alta, aceeași perfuzie, cu și fără DripGuard
+   PICTURE stativele desenate, cu punga care se golește, picăturile, clema și branula
+   COLOUR alb, cerneală #0f1d24, albastru ser #1565c0 pentru DripGuard, gri pentru rotiță, roșu alarmă
+   TYPE Barlow Semi Condensed pentru cifre și titluri, Barlow pentru text
+   LAYOUT laptop: stative stânga, monitorul dispozitivului dreapta, scenarii dedesubt; telefon: titlu, stative, monitor, butoane */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d151a);--ink:light-dark(#0f1d24,#e6eef2);--mut:light-dark(#5b6b73,#93a4ad);--line:light-dark(#d9e2e7,#24333b);--panel:light-dark(#f3f7fa,#131f26);--dg:light-dark(#1565c0,#5aa2f0);--man:light-dark(#8a969d,#7b8a92);--red:light-dark(#c62828,#ff6b6b);--amb:light-dark(#b26a00,#f0a63a);--ok:light-dark(#1e7d46,#4cc283);--band:light-dark(#0b3a5c,#08263c);--fluid:light-dark(#cfe6fb,#2b5f8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif}
+.band{padding:clamp(16px,2.4vw,28px) max(4vw,16px)}
+header.band{background:var(--band);color:#fff;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+header h1{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+header p{margin:4px 0 0;color:#cfe0ee;max-width:62ch}
+.rx{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.rx label{display:grid;gap:3px;font-size:13px;color:#cfe0ee}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px}
+select{padding:0 10px;border:1px solid #6f93ae;background:#0e4a74;color:#fff}
+.seg{display:flex;border:1px solid #6f93ae;border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;color:#fff;padding:0 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--band);font-weight:700}
+.clock{font:700 28px/1 "Barlow Semi Condensed";color:#fff;min-width:5ch;text-align:right;white-space:nowrap}
+.clock small{display:block;font:500 13px Barlow;color:#cfe0ee}
+main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;padding-top:20px;padding-bottom:8px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.stands{align-self:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.stands svg{width:100%;height:auto;display:block}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cmp div{padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.cmp b{font:700 24px/1.1 "Barlow Semi Condensed";display:block;white-space:nowrap}
+.cmp span{font-size:14px;color:var(--mut)}
+.cmp .m b{color:var(--man)}.cmp .d b{color:var(--dg)}
+.mon{display:grid;gap:12px;align-content:start}
+.ban{border-radius:12px;padding:12px 16px;font:700 22px/1.2 "Barlow Semi Condensed";background:color-mix(in srgb,var(--ok) 14%,var(--bg));color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.ban.warn{background:color-mix(in srgb,var(--amb) 15%,var(--bg));color:var(--amb);border-color:color-mix(in srgb,var(--amb) 45%,transparent)}
+.ban.bad{background:var(--red);color:#fff;border-color:var(--red)}
+.ban small{font:500 14px Barlow;opacity:.9}
+.ban button{background:#fff;color:var(--red);border:0;padding:0 14px;font-weight:700;cursor:pointer}
+.ban:not(.bad):not(.warn) button{display:none}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:8px}
+.kpi div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.kpi span{font-size:13px;color:var(--mut);display:block}
+.kpi b{font:700 30px/1.1 "Barlow Semi Condensed";white-space:nowrap}
+.kpi i{font-style:normal;font-size:14px;color:var(--mut);white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--dg)}
+.ai{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:6px}
+.ai h3{margin:0;font-size:18px}.ai p{margin:0;color:var(--mut);font-size:15px}
+.ai .cls{font:700 24px/1.1 "Barlow Semi Condensed";color:var(--dg)}
+.pred{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:6px;font-size:15px}
+.pred b{font-family:"Barlow Semi Condensed";font-size:19px;white-space:nowrap}
+.hw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start}
+.lcd{background:#9bbf3a;color:#1d2a05;font:600 17px/1.25 ui-monospace,Consolas,monospace;padding:8px 10px;border-radius:6px;border:6px solid #1d3b12;white-space:pre;letter-spacing:.04em}
+.ser{font:13px/1.4 ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;white-space:nowrap}
+.joy{display:flex;gap:6px;flex-wrap:wrap}
+.joy button,.sc button,.tg button{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0 12px;cursor:pointer}
+.joy button:hover,.sc button:hover,.tg button:hover{border-color:var(--dg)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--dg);outline-offset:2px}
+.phone{border:1px solid var(--line);border-radius:18px;padding:10px;background:var(--panel)}
+.phone h3{margin:0 0 6px;font-size:16px}
+.phone ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:210px;overflow:auto}
+.phone li{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--dg);border-radius:8px;padding:6px 10px;font-size:15px}
+.phone li.r{border-left-color:var(--red)}.phone li.a{border-left-color:var(--amb)}
+.phone li time{color:var(--mut);font-size:13px;margin-right:6px}
+.phone .empty{color:var(--mut);font-size:14px}
+.sc{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:8px}
+.sc button{text-align:left;padding:8px 12px;display:grid;gap:0;min-height:56px}
+.sc button b{font-weight:600}.sc button span{font-size:13px;color:var(--mut)}
+.tg{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 10px;letter-spacing:-.01em}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:800px){.charts{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px Barlow;fill:var(--mut)}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:4px}
+.lg i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Barlow Semi Condensed";font-size:16px}
+.note{font-size:14px;color:var(--mut);max-width:80ch}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-weight:600;font-size:13px;color:var(--mut)}.hw{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.drop{display:none}}
+</style></head><body>
+<header class="band">
+ <div><h1>DripGuard demo: Uno + ESP32 din kit</h1><p>Exact montajul de la hackathon: Arduino Uno numără picăturile, mișcă clema (servo SG90) și oprește la praguri fixe; ESP32-S3 citește linia serială, prezice și trimite alerta pe telefon. LCD-ul și linia serială de mai jos sunt cele reale (protocol v3).</p></div>
+ <div class="rx">
+  <label for="rx">Prescripția<select id="rx">
+   <option value="125,0,0">Ser 250 ml în 2 ore (125 ml/h)</option>
+   <option value="100,100,60">Medicament: 100 ml în exact 60 min</option>
+   <option value="200,100,30">Antibiotic: 100 ml în 30 min</option>
+   <option value="60,0,0">Hidratare lentă 60 ml/h</option></select></label>
+  <label>Viteză<span class="seg" id="spd"><button data-s="1">1×</button><button data-s="10" aria-pressed="true">10×</button><button data-s="60">60×</button></span></label>
+  <div class="clock"><small>timp de perfuzie</small><span id="clk">0:00</span></div>
+ </div>
+</header>
+<main class="band">
+ <section class="stands" aria-label="Cele două perfuzii">
+  <svg id="st" viewBox="0 0 560 476" role="img" aria-label="Stativ cu rotiță manuală și stativ cu DripGuard"></svg>
+  <div class="cmp"><div class="m"><span>Fără DripGuard: dat / plan</span><b id="cm">0 / 0 ml</b><span id="cm2">rotița reglată o dată, la început</span></div>
+   <div class="d"><span>Cu DripGuard: dat / plan</span><b id="cd">0 / 0 ml</b><span id="cd2">clema reglată la 2 secunde</span></div></div>
+ </section>
+ <section class="mon" aria-label="Monitorul dispozitivului">
+  <div class="ban" id="ban"><span><span id="bt">OK</span><br><small id="bs">Perfuzia merge la debitul prescris.</small></span><button id="ack">Apasă joystick-ul</button></div>
+  <div class="kpi">
+   <div><span>Debit măsurat</span><b id="k1">0</b> <i id="k1b">/ 125 ml/h</i></div>
+   <div><span>Față de plan</span><b id="k2">–</b> <i id="k2b">dat 0 ml</i></div>
+   <div><span>Rămas în pungă</span><b id="k3">250</b> <i>ml</i></div>
+   <div><span>Clema (închisă)</span><b id="k4">50</b> <i>%</i><div class="bar"><i id="k4b" style="width:50%"></i></div></div>
+  </div>
+  <div class="tg" aria-label="Debitul țintă"><span id="tgl">Țintă:</span><button id="tm">▼ −5 ml/h</button><button id="tp">▲ +5 ml/h</button><span class="note" id="tgn"></span></div>
+  <div class="hw"><div class="lcd" id="lcd" aria-label="LCD 16x2 de pe Uno"></div><div style="display:grid;gap:6px"><div class="joy"><button id="ju">▲ joystick sus (+5)</button><button id="jd">▼ jos (−5)</button><button id="jp">● apăsat = confirm</button></div><div class="ser" id="ser" aria-label="Linia serială Uno"></div><span class="note">Linia serială v3: doza, rămas, ml/h, țintă, clemă %, alarmă, aer, dat, plan, secunde fără picătură</span></div></div>
+  <div class="ai"><h3>ESP32-S3: AI și predicții (nu atinge clema)</h3><div class="cls" id="ac">învață debitul normal…</div><p id="ap">Primele 90 de secunde măsoară cât de ușor curge linia (rezistența branulei și a tubului).</p>
+   <div class="pred"><div>Punga se termină în<br><b id="p1">–</b></div><div>Doza e gata în<br><b id="p2">–</b></div><div>Clema ajunge la limită în<br><b id="p3">–</b></div></div></div>
+  <div class="phone"><h3>Notificări pe telefon (asistentă / familie)</h3><ol id="ph"><li class="empty">Nimic deocamdată. Alegeți un scenariu de mai jos.</li></ol></div>
+ </section>
+</main>
+<section class="band" aria-label="Scenarii"><h2>Ce se întâmplă dacă…</h2>
+ <div class="sc" id="sc">
+  <button data-e="occl"><b>Branula se înfundă</b><span>cheag mic, în ~5 minute se oprește</span></button>
+  <button data-e="stop"><b>Picurarea se oprește brusc</b><span>branula ieșită, robinet închis</span></button>
+  <button data-e="kink"><b>Tub îndoit sau strivit</b><span>pacientul stă pe tub</span></button>
+  <button data-e="lower"><b>Punga coborâtă 30 cm</b><span>acasă, agățată pe dulap</span></button>
+  <button data-e="raise"><b>Punga ridicată 30 cm</b><span>riscul invers: curge prea repede</span></button>
+  <button data-e="move"><b>Pacientul se mișcă</b><span>2 minute de brațe ridicate, întors</span></button>
+  <button data-e="air"><b>Aer în tub</b><span>bulă la senzorul de aer</span></button>
+  <button data-e="empty"><b>Sari spre finalul pungii</b><span>derulează rapid până la 45 ml</span></button>
+  <button data-e="fast"><b>Tubul iese din clemă</b><span>curgere liberă</span></button>
+  <button data-e="reset"><b>Reset</b><span>pungă nouă, aceeași prescripție</span></button>
+ </div></section>
+<section class="band charts">
+ <div><h2>Volumul dat față de plan</h2><div class="lg"><span><i style="background:var(--ink)"></i>plan (prescripția)</span><span><i style="background:var(--dg)"></i>cu DripGuard</span><span><i style="background:var(--man)"></i>fără (rotiță)</span></div><div class="fig"><svg id="c1"></svg></div></div>
+ <div><h2>Debitul, ml/h</h2><div class="lg"><span><i style="background:var(--ink)"></i>țintă</span><span><i style="background:var(--dg)"></i>cu DripGuard</span><span><i style="background:var(--man)"></i>fără (rotiță)</span><span><i style="background:var(--red)"></i>alarme</span></div><div class="fig"><svg id="c2"></svg></div></div>
+</section>
+<section class="band"><h2>Cine reacționează și cum</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Scenariu</th><th>Fără DripGuard</th><th>Uno: praguri fixe + PID (mișcă clema)</th><th>ESP32-S3: AI (doar prezice și anunță)</th></tr></thead><tbody>
+ <tr><td>Branula se înfundă</td><td>Picurarea încetinește, apoi se oprește. Nimeni nu află până la următoarea vizită.</td><td>Clema se deschide ca să țină debitul. La limită: „DEBIT MIC:RIDICA”, apoi „PERFUZIE OPRITA”.</td><td>Vede rezistența liniei crescând lin, minut după minut: „branula se înfundă” cu câteva minute înainte de oprire.</td></tr>
+ <tr><td>Oprire bruscă</td><td>Perfuzia stă. Medicamentul nu mai intră.</td><td>Fără picătură 15 s (sau 4 picături ratate): „PERFUZIE OPRITA”, sonerie.</td><td>Oprire bruscă, fără scădere înainte: „tub îndoit” (de verificat tubul, apoi branula).</td></tr>
+ <tr><td>Tub îndoit</td><td>Debitul scade cu jumătate, neregulat.</td><td>Clema deschide la maxim. Dacă tot nu ajunge: „DEBIT MIC:RIDICA”.</td><td>Salt brusc + debit care nu se mai poate ține: „tub îndoit”.</td></tr>
+ <tr><td>Punga coborâtă / ridicată</td><td>Debitul scade sau crește cu 30–40 % și rămâne așa.</td><td>PID-ul mută clema și readuce debitul la țintă în ~1 minut. Recuperează și volumul pierdut.</td><td>„punga coborâtă”, apoi învață noua presiune ca normală.</td></tr>
+ <tr><td>Pacientul se mișcă</td><td>Debitul oscilează.</td><td>Planul de volum rămâne corect: ce se pierde se recuperează lent (max ±20 %).</td><td>„pacient mișcat”, fără alarmă sonoră.</td></tr>
+ <tr><td>Aer în tub</td><td>Bula merge spre pacient.</td><td>Clema se închide sub o secundă: „AER IN TUB!”.</td><td>–</td></tr>
+ <tr><td>Punga se termină</td><td>Se golește, tubul rămâne gol, sânge în branulă.</td><td>„PUNGA ~GOALA” la 40 ml, închide la 15 ml: „PUNGA GOALA!”.</td><td>Spune de la început la ce oră se termină punga sau doza.</td></tr>
+ <tr><td>Doză în timp exact</td><td>Curge până se termină punga, în cât timp iese.</td><td>Închide clema exact când a intrat doza: „DOZA TERMINATA”.</td><td>Ora la care doza e gata.</td></tr>
+ <tr><td>Tubul iese din clemă</td><td>–</td><td>Picături mult peste țintă cu clema închisă: „CURGERE LIBERA”, sonerie.</td><td>–</td></tr>
+ </tbody></table></div>
+ <p class="note">Regula de siguranță: doar Uno închide clema, pe praguri fixe; AI-ul de pe ESP32 doar prezice și trimite notificări. În simulator „AI-ul” e un set de reguli pe aceleași caracteristici; pe placă rulează modelul antrenat pe datele voastre. Modelul fizic e simplificat: debitul = presiunea (înălțimea pungii minus presiunea venoasă) împărțită la rezistența tubului, a clemei și a branulei. Rotița manuală pierde încet din debit în timp (tubul de plastic cedează sub rotiță); mărimea efectului aici e aproximativă. Cifrele de aici nu sunt măsurători: pentru pitch folosiți ce măsurați pe banc.</p>
+</section>
+<script>{
+// ===== DripGuard v3: model fizic + aceeași logică ca firmware/uno/dripguard_uno_kit (v3) =====
+const C={DPM_ML:20,BAG:250,START:50,EMPTY:15,LOW:40,STOP_MIN:15,LOWFLOW_S:60,CATCH:10,KP:0.8,KI:0.05,AIR_THR:100,H0:80,RF:0.15,RA:0.25,DT:0.1};
+const ALARMS=["OK","PUNGA ~GOALA","DEBIT MIC:RIDICA","DOZA TERMINATA","AER IN TUB!","PUNGA GOALA!","PERFUZIE OPRITA","CURGERE LIBERA"];
+const OK=0,BAG_LOW=1,LOW_FLOW=2,DOSE_DONE=3,AIR=4,EMPTY=5,STOPPED=6,FREE_FLOW=7;
+const AI_TXT={normal:"normal",branula_se_infunda:"branula se înfundă",tub_indoit:"tub îndoit / strivit",punga_coborata:"punga coborâtă",pacient_miscat:"pacient mișcat"};
+let seed=7;function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
+function rClamp(p){const o=Math.max(0,1-p/100);return o<0.004?1e9:C.RA*(1/(o*o)-1)}
+function posFor(R){if(R<=0)return 0;return 100*(1-1/Math.sqrt(R/C.RA+1))}
+function newLine(manual,target){return{manual,vol:C.BAG,q:0,acc:0,drops:0,dropsAtStart:0,lastDrop:-1,interval:0,pos:C.START,integ:0,goodPos:C.START,alarm:OK,latched:false,plan:0,given:0,left:C.BAG,dpm:0,lowSince:-1,backSince:-1,dose:0,target,air:0,dryS:0,offPlanS:0}}
+function newWorld(target,dose,doseMin){
+  const w={t:0,ev:{occl:0,occlOn:false,stop:false,kink:false,lower:0,moveUntil:-1,air:false,fast:false},
+    dg:newLine(false,target),man:newLine(true,target),nextPid:2,notes:[],
+    ai:{hist:[],base:null,cls:"normal",conf:0,since:0,nextT:1,lastPush:"normal",rebased:-1},
+    pred:{etaBag:null,etaDose:null,raiseIn:null,acc:null},flags:{}};
+  // rotița manuală: asistenta o reglează o dată, la început, pentru ținta prescrisă
+  w.man.pos=posFor((C.H0+10)/target-C.RF);
+  if(dose>0)startDose(w,dose,doseMin);
+  return w}
+function startDose(w,ml,min){const L=w.dg;if(ml<=0||min<=0){L.dose=0;return}
+  L.dose=ml;L.target=Math.min(250,Math.max(20,ml*60/min));w.man.target=L.target;w.man.dose=ml;
+  w.man.pos=posFor((C.H0+10*w.man.vol/C.BAG)/L.target-C.RF);resetVolume(L);resetVolume(w.man)}
+function setTarget(w,v){const L=w.dg;L.target=Math.min(250,Math.max(20,v));L.dose=0;resetVolume(L)}
+function resetVolume(L){L.dropsAtStart=L.drops;L.plan=0;L.given=0}
+function head(w,L){let h=C.H0-w.ev.lower+10*L.vol/C.BAG;
+  if(w.t<w.ev.moveUntil){const k=w.t-w.ev.moveUntil+120;h+=-16*(1+Math.sin(k*0.45))*(0.7+0.3*Math.sin(k*0.13))}
+  return h}
+function qStatic(w,L){
+  if(L.vol<=0.05)return 0;
+  if(!L.manual&&L.latched)return 0;
+  if(w.ev.stop)return 0;
+  let R=C.RF;
+  let rc=rClamp(L.pos);
+  if(L.manual)rc*=1+0.25*(1-Math.exp(-w.t/1800));   // tubul „curge” sub rotiță în timp (fluaj)
+  if(!L.manual&&w.ev.fast)rc=0;                        // tubul a ieșit din clemă
+  R+=rc;
+  if(w.ev.occlOn){if(w.ev.occl>=1)return 0;R+=C.RF*(Math.exp(5*w.ev.occl)-1)}
+  if(w.ev.kink)R+=1.3*(1+0.35*Math.sin(w.t*1.3));
+  const h=head(w,L);return h>0?h/R:0}
+function physics(w,L,dt){
+  const qs=qStatic(w,L);L.q+=(qs-L.q)*Math.min(1,dt/3);if(qs===0&&L.q<0.5)L.q=0;
+  L.acc+=L.q/3600*C.DPM_ML*dt;
+  while(L.acc>=1){L.acc-=1;
+    const t=w.t-L.acc/(L.q/3600*C.DPM_ML||1);
+    if(L.lastDrop>=0){const iv=t-L.lastDrop;L.interval=L.interval===0?iv:0.7*L.interval+0.3*iv}
+    L.lastDrop=t;L.drops++;L.vol=Math.max(0,L.vol-1/C.DPM_ML)}
+  L.air=w.ev.air?380+rnd()*60:rnd()*18}
+function sinceDrop(w,L){return L.lastDrop>=0?Math.min(w.t-L.lastDrop,999):0}
+function dropsPerMin(w,L){if(L.lastDrop<0)return 0;const iv=Math.max(L.interval,w.t-L.lastDrop);return iv>0?60/iv:0}
+function tDpm(L){return L.target*C.DPM_ML/60}
+function stopAfterS(L){return Math.max(C.STOP_MIN,4*60/tDpm(L))}
+function setAlarm(w,L,a,close){if(a===L.alarm)return;const prev=L.alarm;L.alarm=a;if(close){L.pos=100;L.latched=true}
+  if(!L.manual)w.notes.push({t:w.t,kind:"alarm",a,prev})}
+function checkSafety(w,L){
+  if(L.latched)return;
+  const since=sinceDrop(w,L),mlh=L.dpm*60/C.DPM_ML;
+  if(L.pos<=2&&mlh<0.8*L.target){if(L.lowSince<0)L.lowSince=w.t}else L.lowSince=-1;
+  // PERFUZIE OPRITA rămâne până revin picăturile (5 s la cel puțin jumătate din țintă)
+  if(since<2*60/tDpm(L)&&L.dpm>0.5*tDpm(L)){if(L.backSince<0)L.backSince=w.t}else L.backSince=-1;
+  const back=L.backSince>=0&&w.t-L.backSince>5;
+  if(L.air>C.AIR_THR)setAlarm(w,L,AIR,true);
+  else if(L.left<C.EMPTY)setAlarm(w,L,EMPTY,true);
+  else if(L.dose>0&&L.given>=L.dose)setAlarm(w,L,DOSE_DONE,true);
+  else if(L.alarm===STOPPED&&!back){}
+  else if(L.lastDrop>=0&&L.pos<95&&since>stopAfterS(L))setAlarm(w,L,STOPPED,false);
+  else if(L.pos>=95&&L.dpm>1.5*tDpm(L))setAlarm(w,L,FREE_FLOW,false);
+  else if(L.lowSince>=0&&w.t-L.lowSince>C.LOWFLOW_S)setAlarm(w,L,LOW_FLOW,false);
+  else if(L.left<C.LOW)setAlarm(w,L,BAG_LOW,false);
+  else setAlarm(w,L,OK,false)}
+function pidStep(w,L,dt){
+  if(sinceDrop(w,L)>3*60/tDpm(L))return;            // anti-bolus: nu curge, nu deschidem la nesfârșit
+  let catchUp=Math.max(-0.2*L.target,Math.min(0.2*L.target,(L.plan-L.given)*60/C.CATCH));
+  if(L.dose>0&&L.given>=L.dose-1)catchUp=0;
+  const target=(L.target+catchUp)*C.DPM_ML/60,err=L.dpm-target;
+  if(Math.abs(err)<0.1*target)L.goodPos=0.9*L.goodPos+0.1*L.pos;
+  if(Math.abs(err)<1)return;
+  const IM=100/C.KI,satC=L.pos>=100&&err>0,satO=L.pos<=0&&err<0;
+  if(!satC&&!satO)L.integ=Math.max(-IM,Math.min(IM,L.integ+err*dt));
+  L.pos=Math.max(0,Math.min(100,Math.round(C.START+C.KP*err+C.KI*L.integ)))}
+function bookkeeping(w,L,dt){
+  L.given=(L.drops-L.dropsAtStart)/C.DPM_ML;L.left=C.BAG-L.drops/C.DPM_ML;
+  if(!L.latched&&L.drops>0)L.plan+=L.target*dt/3600;
+  if(L.dose>0)L.plan=Math.min(L.plan,L.dose);
+  L.dpm=dropsPerMin(w,L);
+  const flowing=L.q>0.5;if(!flowing&&L.vol>0.05&&!(L.latched))L.dryS+=dt;
+  if(L.plan>5&&Math.abs(L.given-L.plan)/L.plan>0.1)L.offPlanS+=dt}
+function step(w){const dt=C.DT;w.t+=dt;
+  if(w.ev.occlOn&&w.ev.occl<1.15)w.ev.occl+=dt/300;          // se înfundă în ~5 minute
+  for(const L of[w.dg,w.man]){physics(w,L,dt);bookkeeping(w,L,dt)}
+  // rotița nu are „doză”: punga curge până se termină; asistenta nu e acolo
+  checkSafety(w,w.dg);
+  if(w.t>=w.nextPid){w.nextPid+=2;if(!w.dg.latched)pidStep(w,w.dg,2)}
+  if(w.t>=w.ai.nextT){w.ai.nextT+=1;aiTick(w)}}
+function ack(w){const L=w.dg;
+  if(L.alarm===EMPTY){for(const X of[L,w.man]){X.drops=0;X.dropsAtStart=0;X.plan=0;X.given=0;X.vol=C.BAG;X.lastDrop=-1;X.interval=0}}
+  if(L.alarm===DOSE_DONE){L.dose=0;resetVolume(L)}
+  // cine confirmă a rezolvat problema (asistenta a venit): îndreaptă tubul, schimbă branula, scoate aerul
+  Object.assign(w.ev,{occl:0,occlOn:false,stop:false,kink:false,air:false,fast:false});
+  L.latched=false;L.alarm=255;setAlarm(w,L,OK,false);L.integ=(L.goodPos-C.START)/C.KI;L.pos=Math.round(L.goodPos);
+  w.ai.hist=[];w.ai.cls="normal";w.ai.conf=0}
+function setEvent(w,e){const v=w.ev;
+  if(e==="occl"){v.occlOn=true;v.occl=0}
+  else if(e==="stop")v.stop=true;
+  else if(e==="kink")v.kink=true;
+  else if(e==="lower")v.lower=Math.min(60,v.lower+30);
+  else if(e==="raise")v.lower=Math.max(-30,v.lower-30);
+  else if(e==="move")v.moveUntil=w.t+120;
+  else if(e==="air")v.air=true;
+  else if(e==="fast")v.fast=true;
+  else if(e==="empty"){w.flags.ffwd=true}
+  w.notes.push({t:w.t,kind:"event",e})}
+// ===== „AI” pe ESP32 (în simulator: reguli pe aceleași caracteristici; pe placă rulează modelul antrenat) =====
+function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:0}
+function fit(pts){const n=pts.length;if(n<5)return 0;const mx=mean(pts.map(p=>p[0])),my=mean(pts.map(p=>p[1]));let a=0,b=0;for(const[x,y]of pts){a+=(x-mx)*(y-my);b+=(x-mx)**2}return b?a/b:0}
+function aiTick(w){const L=w.dg,A=w.ai,mlh=L.dpm*60/C.DPM_ML;
+  A.hist.push({t:w.t,mlh,pos:L.pos,G:L.pos>=99?null:mlh*(C.RF+rClamp(L.pos))/90});
+  while(A.hist.length&&A.hist[0].t<w.t-360)A.hist.shift();
+  // predicții simple (ESP32 le calculează din linia serială a Uno-ului)
+  const P=w.pred;
+  P.etaBag=L.left>C.EMPTY&&mlh>1&&!L.latched?(L.left-C.EMPTY)/mlh*60:null;
+  P.etaDose=L.dose>0&&mlh>1&&!L.latched?Math.max(0,(L.dose-L.given)/mlh*60):null;
+  P.acc=L.plan>=5?(L.given-L.plan)/L.plan*100:null;
+  const ph=A.hist.filter(h=>h.t>w.t-300).map(h=>[h.t/60,h.pos]),sl=fit(ph);
+  P.raiseIn=(ph.length>60&&sl<-0.4&&!L.latched&&L.pos>0)?L.pos/(-sl):null;if(P.raiseIn!=null&&P.raiseIn>60)P.raiseIn=null;
+  if(L.latched||L.alarm===FREE_FLOW||L.pos>=90||w.t<90){A.cand=null;return}
+  const G=A.hist.filter(h=>h.G!=null);
+  const win=(a,b)=>{const v=G.filter(h=>h.t>w.t-a&&h.t<=w.t-b).map(h=>h.G);return v.length?mean(v):null};
+  if(A.base==null){A.base=win(60,0);return}
+  const r=x=>x==null?null:x/A.base;
+  const now=r(win(10,0)),prev=r(win(90,40)),old=r(win(240,180));
+  const s180=fit(G.filter(h=>h.t>w.t-180).map(h=>[h.t/60,h.G/A.base]));
+  const p60=G.filter(h=>h.t>w.t-60).map(h=>[h.t/60,h.G/A.base]),k60=fit(p60);
+  const m60=mean(p60.map(p=>p[1])),mx=mean(p60.map(p=>p[0]));
+  // abaterea după ce scoatem tendința: mișcarea „tremură”, înfundarea doar coboară lin
+  const sd=Math.sqrt(mean(p60.map(([x,y])=>(y-m60-k60*(x-mx))**2)))/Math.max(0.2,m60);
+  let zc=0,sg=0;for(const[x,y]of p60){const e=y-m60-k60*(x-mx);if(Math.abs(e)>0.03){const s2=Math.sign(e);if(sg&&s2!==sg)zc++;sg=s2}}   // de câte ori trece prin medie: mișcarea „tremură”
+  const stopped=sinceDrop(w,L)>Math.max(8,3*60/tDpm(L));
+  const held=Math.abs(mlh-L.target)<0.15*L.target;        // clema a reușit să țină debitul
+  const g5=r(win(5,0)),g20=r(win(25,12));
+  if(g5!=null&&g20!=null&&Math.abs(g5-g20)>0.22)A.stepAt=w.t;            // salt brusc (punga mutată, tub strivit)
+  if(stopped&&A.lastDropOk!=null&&w.t-A.lastDropOk<40&&A.cls!=="branula_se_infunda")A.stepAt=w.t;
+  if(!stopped)A.lastDropOk=w.t;
+  const noStep=A.stepAt==null||w.t-A.stepAt>200;
+  const a1=r(win(15,0)),a2=r(win(45,30)),a3=r(win(75,60)),a4=r(win(105,90));
+  const mono=a1!=null&&a4!=null&&a1<a2-0.02&&a2<a3-0.02&&a3<a4-0.02;          // coboară lin, minut după minut
+  const gradual=noStep&&mono&&s180<-0.04;
+  let cls="normal",conf=0.9;
+  if(stopped||(!held&&L.pos<=5)){
+    if(A.cls==="branula_se_infunda"||gradual){cls="branula_se_infunda";conf=0.9}
+    else{cls="tub_indoit";conf=stopped?0.74:0.82}}
+  else if(gradual&&sd<0.08&&now!=null&&now<0.88){cls="branula_se_infunda";conf=Math.min(0.96,0.7+(0.88-now))}
+  else if(sd>0.08&&zc>=5){cls="pacient_miscat";conf=Math.min(0.93,0.62+sd)}
+  else if(!noStep&&w.t-A.stepAt>20&&now!=null&&now<0.85){cls=held?"punga_coborata":"tub_indoit";conf=held?0.82:0.8}
+  // o clasă nouă trebuie să apară de 3 ori la rând (fără alarme false de o secundă)
+  if(cls!==A.cls){if(A.cand===cls)A.n++;else{A.cand=cls;A.n=1}
+    if(A.n>=(cls==="pacient_miscat"?8:3)){A.cls=cls;A.since=w.t;A.cand=null}}else A.cand=null;
+  A.conf=A.cls==="normal"?Math.max(0.6,0.95-sd):conf;
+  // punga coborâtă și clema a compensat 2 minute: noua presiune devine „normală”
+  if(A.cls==="punga_coborata"&&w.t-A.since>120&&held){A.base=win(30,0)||A.base;A.rebased=w.t;A.cls="normal";A.since=w.t;w.notes.push({t:w.t,kind:"info",txt:"AI: presiune nouă învățată, clema a compensat"})}
+  if(A.cls==="normal"&&sd<0.06&&held){const b=win(20,0);if(b)A.base=0.99*A.base+0.01*b}
+  if(A.cls!==A.lastPush&&A.cls!=="normal"&&A.conf>=0.7){A.lastPush=A.cls;w.notes.push({t:w.t,kind:"ai",cls:A.cls,conf:A.conf})}
+  if(A.cls==="normal")A.lastPush="normal"}
+
+const VAR={demo:true,aiTag:"ESP32 AI:",ackTxt:"Joystick apăsat: alarma confirmată, cauza rezolvată."};
+const $=id=>document.getElementById(id);
+const BAN={0:["","Perfuzia merge la debitul prescris."],1:["warn","Mai sunt sub 40 ml. Pregătiți punga următoare."],2:["bad","Clema e complet deschisă și debitul tot nu ajunge. Ridicați punga sau verificați branula."],3:["warn","Doza prescrisă a intrat. Clema s-a închis singură."],4:["bad","Clema s-a închis sub o secundă. Scoateți aerul din tub, apoi confirmați."],5:["bad","Clema s-a închis ca să nu intre aer. Puneți punga nouă, apoi confirmați."],6:["bad","Nu mai picură. Verificați tubul și branula."],7:["bad","Picură mult peste țintă deși clema e închisă. Puneți tubul înapoi în clemă."]};
+const AIP={normal:"Linia curge normal: rezistența e la nivelul învățat.",branula_se_infunda:"Rezistența liniei crește lin de câteva minute, iar clema se tot deschide ca să țină debitul. Așa arată o branulă care se înfundă: verificați-o înainte să se oprească.",tub_indoit:"Rezistența a sărit brusc. Verificați întâi tubul (îndoit, strivit, robinet închis), apoi branula.",punga_coborata:"Presiunea a scăzut dintr-o dată și clema a compensat. Probabil punga a fost coborâtă.",pacient_miscat:"Debitul oscilează: pacientul se mișcă. Clema compensează, nu e nevoie de intervenție."};
+let w,hist,speed=10,last=0,acc=0,np=0,pushed={},feed=[],tChart=0,tKpi=0;
+function rxVals(){return $("rx").value.split(",").map(Number)}
+function reset(){const[t,d,m]=rxVals();seed=7;w=newWorld(t,d,m);hist=[];np=0;pushed={};feed=[];renderFeed();sample()}
+function fmtT(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`:`${m}:${String(x).padStart(2,"0")}`}
+function fmtMin(v){if(v==null)return"–";if(v<1)return"sub 1 min";return v<90?`${Math.round(v)} min`:`${Math.floor(v/60)} h ${String(Math.round(v%60)).padStart(2,"0")} min`}
+function sample(){const L=w.dg,M=w.man;hist.push({t:w.t,plan:L.plan,g:L.given,gm:M.given,pm:M.plan,q:L.dpm*3,qm:M.q,tg:L.target,al:L.alarm});if(hist.length>3000)hist.splice(0,hist.length-3000)}
+function push(cls,txt){feed.unshift({t:w.t,cls,txt});feed=feed.slice(0,30);renderFeed()}
+function renderFeed(){const ol=$("ph");if(!feed.length){ol.innerHTML='<li class="empty">Nimic deocamdată. Alegeți un scenariu de mai jos.</li>';return}
+ ol.innerHTML=feed.map(f=>`<li class="${f.cls}"><time>${fmtT(f.t)}</time>${f.txt}</li>`).join("")}
+function notes(){while(np<w.notes.length){const n=w.notes[np++];
+ if(n.kind==="alarm"&&n.a>=1){const k="a"+n.a;if(pushed[k]!=null&&w.t-pushed[k]<120)continue;pushed[k]=w.t;
+   push(n.a===1||n.a===3?"a":"r",`<b>${ALARMS[n.a]}</b>: ${BAN[n.a][1]}`)}
+ else if(n.kind==="ai")push("a",`<b>${VAR.aiTag} ${AI_TXT[n.cls]}</b> (${Math.round(n.conf*100)} %)`);
+ else if(n.kind==="info")push("",n.txt)}
+ const P=w.pred;
+ if(P.etaBag!=null&&P.etaBag<=10&&!pushed.bag){pushed.bag=1;push("a",`<b>${VAR.aiTag} punga se termină în ~${Math.round(P.etaBag)} min.</b> Pregătiți punga următoare.`)}
+ if(P.etaBag!=null&&P.etaBag>15)pushed.bag=0;
+ if(P.raiseIn!=null&&P.raiseIn<=10&&!pushed.raise){pushed.raise=1;push("a",`<b>${VAR.aiTag} clema ajunge la limită în ~${Math.max(1,Math.round(P.raiseIn))} min.</b> Ridicați punga sau verificați branula.`)}
+ if(P.raiseIn==null)pushed.raise=0}
+function kpi(){const L=w.dg,P=w.pred,mlh=L.dpm*3;
+ $("clk").textContent=fmtT(w.t);$("k1").textContent=Math.round(mlh);$("k1b").textContent=`/ ${Math.round(L.target)} ml/h`;
+ $("k2").textContent=P.acc==null?"–":(P.acc>=0?"+":"−")+Math.abs(P.acc).toFixed(1)+" %";$("k2b").textContent=`dat ${L.given.toFixed(0)} din ${L.plan.toFixed(0)} ml`;
+ $("k3").textContent=Math.max(0,L.left).toFixed(0);$("k4").textContent=L.pos;$("k4b").style.width=L.pos+"%";
+ const b=BAN[L.alarm]||BAN[0];$("ban").className="ban "+b[0];$("bt").textContent=ALARMS[L.alarm];$("bs").textContent=b[1];
+ const A=w.ai;$("ac").textContent=w.t<90?"învață debitul normal…":(L.latched?"clema închisă: AI în pauză":AI_TXT[A.cls]+` · ${Math.round(A.conf*100)} %`);
+ $("ap").textContent=w.t<90?"În primele 90 de secunde măsoară cât de ușor curge linia (rezistența branulei și a tubului).":(L.latched?"Pragurile fixe au închis clema. AI-ul doar prezice și explică, nu mișcă clema.":AIP[A.cls]);
+ $("p1").textContent=fmtMin(P.etaBag);$("p2").textContent=L.dose>0?fmtMin(P.etaDose):"fără doză";$("p3").textContent=P.raiseIn==null?"nu e cazul":fmtMin(P.raiseIn);
+ const M=w.man,dm=M.plan>=5?(M.given-M.plan)/M.plan*100:null,dd=P.acc;
+ $("cm").textContent=`${M.given.toFixed(0)} / ${M.plan.toFixed(0)} ml`;$("cd").textContent=`${L.given.toFixed(0)} / ${L.plan.toFixed(0)} ml`;
+ $("cm2").textContent=dm==null?"rotița reglată o dată, la început":`${dm>=0?"+":"−"}${Math.abs(dm).toFixed(0)} % față de plan`+(M.dryS>30?` · oprită ${fmtT(M.dryS)} fără să știe nimeni`:"");
+ $("cd2").textContent=dd==null?"clema reglată la 2 secunde":`${dd>=0?"+":"−"}${Math.abs(dd).toFixed(1)} % față de plan`;
+ if(VAR.demo){const p3=v=>String(Math.round(v)).padStart(3," ");
+  const l1=`${p3(mlh)}/${p3(L.target)} ml/h ${String(L.pos).padStart(2," ")}`.slice(0,16).padEnd(16," ");
+  const l2=(L.alarm?ALARMS[L.alarm]:L.dose>0?`Doza ${p3(L.given)}/${p3(L.dose)}ml`:`Dat ${p3(L.given)}/${p3(L.plan)} ml`).slice(0,16).padEnd(16," ");
+  $("lcd").textContent=l1+"\n"+l2;
+  const f=v=>Number(v).toFixed(2);
+  $("ser").textContent=`${f(L.dose)},${f(L.left)},${f(mlh)},${f(L.target)},${L.pos},${L.alarm},${Math.round(L.air)},${f(L.given)},${f(L.plan)},${Math.min(999,(L.lastDrop>=0?w.t-L.lastDrop:0)).toFixed(1)}`}}
+function stand(x,L,man){const e=w.ev,lower=e.lower,hy=Math.max(10,44+lower*1.2),px=x+52,bx=x+120,vol=Math.max(0,L.vol)/C.BAG;
+ const tubeC=man?"var(--man)":"var(--dg)",ch=hy+128,dev=300,arm=404;let s="";
+ s+=`<rect x="${px-3}" y="8" width="6" height="414" rx="3" fill="var(--mut)"/><path d="M${px-46} 424h92" stroke="var(--mut)" stroke-width="6" stroke-linecap="round"/><circle cx="${px-44}" cy="430" r="6" fill="var(--mut)"/><circle cx="${px+44}" cy="430" r="6" fill="var(--mut)"/>`;
+ s+=`<path d="M${px} ${hy}H${bx}v8" stroke="var(--mut)" stroke-width="4" fill="none"/>`;
+ s+=`<rect x="${bx-36}" y="${hy+8}" width="72" height="104" rx="14" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/>`;
+ const fh=96*vol;s+=`<rect x="${bx-32}" y="${hy+108-fh}" width="64" height="${fh}" rx="10" fill="var(--fluid)"/>`;
+ s+=`<text x="${bx}" y="${hy+64}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${Math.max(0,L.vol).toFixed(0)} ml</text>`;
+ s+=`<path d="M${bx} ${hy+112}V${ch}" stroke="var(--line)" stroke-width="4"/><rect x="${bx-10}" y="${ch}" width="20" height="46" rx="5" fill="var(--bg)" stroke="var(--mut)" stroke-width="1.5"/><rect x="${bx-8}" y="${ch+33}" width="16" height="11" rx="3" fill="var(--fluid)"/>`;
+ if(L.q>0.5)s+=`<circle class="drop" cx="${bx}" cy="${ch+6+L.acc*24}" r="3.2" fill="${tubeC}"/>`;
+ if(!man)s+=`<rect x="${bx-15}" y="${ch+12}" width="5" height="12" fill="var(--red)" opacity=".8"/><rect x="${bx+10}" y="${ch+12}" width="5" height="12" fill="var(--mut)"/>`;
+ const off=!man&&e.fast?26:0;
+ s+=`<path d="M${bx} ${ch+46}V${dev-30}C${bx} ${dev-14} ${bx-off} ${dev-14} ${bx-off} ${dev}V${dev+40}C${bx-off} ${arm-10} ${x+180} ${arm-40} ${x+196} ${arm+4}" stroke="${tubeC}" stroke-width="4" fill="none" opacity=".85"/>`;
+ if(e.air){for(let i=0;i<3;i++)s+=`<ellipse cx="${bx-(man?0:off)}" cy="${dev-60+i*14+(man?(w.t*8)%30:0)}" rx="3" ry="5" fill="var(--bg)" stroke="var(--ink)"/>`}
+ if(man){s+=`<rect x="${bx-11}" y="${dev-4}" width="22" height="36" rx="4" fill="var(--bg)" stroke="var(--man)" stroke-width="2"/><circle cx="${bx}" cy="${dev+6+L.pos*0.2}" r="7" fill="var(--man)"/>`}
+ else{const gap=4*(1-L.pos/100);
+  s+=`<rect x="${bx-30}" y="${dev-36}" width="60" height="82" rx="10" fill="var(--band)"/><rect x="${bx-22}" y="${dev-28}" width="44" height="22" rx="3" fill="#0e1f2c"/>`;
+  s+=`<text x="${bx}" y="${dev-12}" text-anchor="middle" font-size="13" font-weight="700" fill="${L.alarm>=2&&L.alarm!==3?"#ff8a8a":"#9fe2bf"}">${Math.round(L.dpm*3)}</text>`;
+  s+=`<rect x="${bx-14}" y="${dev+8}" width="${10-gap}" height="20" fill="#cfe0ee"/><rect x="${bx+4+gap}" y="${dev+8}" width="${10-gap}" height="20" fill="#cfe0ee"/>`;
+  s+=`<circle cx="${bx+20}" cy="${dev+38}" r="4" fill="${L.alarm>=2?"#ff5252":L.alarm?"#ffb74d":"#4cc283"}"/>`}
+ if(e.kink)s+=`<path d="M${x+150} ${arm-28}l8 -8l8 8l8 -8" stroke="var(--red)" stroke-width="3" fill="none"/>`;
+ s+=`<rect x="${x+168}" y="${arm-6}" width="104" height="30" rx="15" fill="light-dark(#e9c3a5,#a77b5f)"/><rect x="${x+190}" y="${arm-2}" width="18" height="8" rx="2" fill="var(--bg)" stroke="var(--mut)"/>`;
+ if(e.occlOn)s+=`<circle cx="${x+199}" cy="${arm+2}" r="${4+8*Math.min(1,e.occl)}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
+ if(e.stop)s+=`<path d="M${x+190} ${arm-8}l18 18M${x+208} ${arm-8}l-18 18" stroke="var(--red)" stroke-width="3"/>`;
+ if(lower)s+=`<text x="${px+8}" y="${hy-6}" font-size="13" fill="var(--mut)">${lower>0?"↓ "+lower+" cm mai jos":"↑ "+(-lower)+" cm mai sus"}</text>`;
+ if(w.t<w.ev.moveUntil)s+=`<text x="${x+220}" y="${arm-14}" text-anchor="middle" font-size="13" fill="var(--amb)">se mișcă</text>`;
+ s+=`<text x="${bx+(man?20:38)}" y="${dev+(man?14:2)}" font-size="20" font-weight="700" fill="${tubeC}" font-family="Barlow Semi Condensed">${Math.round(man?L.q:L.dpm*3)}</text><text x="${bx+(man?20:38)}" y="${dev+(man?30:18)}" font-size="12" fill="var(--mut)">ml/h</text>`;
+ s+=`<text x="${x+140}" y="${arm+60}" text-anchor="middle" font-size="16" font-weight="700" fill="${tubeC}">${man?"Fără DripGuard (rotiță)":"Cu DripGuard"}</text>`;
+ return s}
+function drawStands(){$("st").innerHTML=stand(0,w.man,true)+`<path d="M280 20V430" stroke="var(--line)" stroke-dasharray="4 6"/>`+stand(280,w.dg,false)}
+function chart(id,series,yfix){const s=$(id),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+ const m={l:40,r:12,t:10,b:26},T=Math.max(1800,w.t),pw=W-m.l-m.r,ph=H-m.t-m.b;
+ let ym=yfix||10;for(const se of series)for(const h of hist)ym=Math.max(ym,se.f(h)*1.08);
+ const X=t=>m.l+t/T*pw,Y=v=>m.t+ph-v/ym*ph;let g="";
+ const step=ym>300?100:ym>120?50:ym>50?20:10;for(let v=0;v<=ym;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ const ts=T>7200?1800:T>3600?900:T>1800?600:300;for(let t=0;t<=T;t+=ts*(W<520?2:1))g+=`<text x="${X(t)}" y="${H-6}" text-anchor="middle">${Math.round(t/60)} min</text>`;
+ if(id==="c2")for(const h of hist)if(h.al>=2&&h.al!==3)g+=`<line x1="${X(h.t)}" x2="${X(h.t)}" y1="${m.t+ph-6}" y2="${m.t+ph}" stroke="var(--red)" stroke-width="2"/>`;
+ for(const se of series)g+=`<polyline fill="none" stroke="${se.c}" stroke-width="${se.w||2.5}" ${se.d?'stroke-dasharray="6 5"':""} points="${hist.map(h=>X(h.t).toFixed(1)+","+Y(se.f(h)).toFixed(1)).join(" ")}"/>`;
+ s.innerHTML=g}
+function charts(){chart("c1",[{f:h=>h.plan,c:"var(--ink)",d:1,w:2},{f:h=>h.gm,c:"var(--man)"},{f:h=>h.g,c:"var(--dg)"}]);
+ chart("c2",[{f:h=>h.tg,c:"var(--ink)",d:1,w:2},{f:h=>Math.min(400,h.qm),c:"var(--man)"},{f:h=>Math.min(400,h.q),c:"var(--dg)"}],150)}
+function frame(ts){const dt=last?Math.min(0.25,(ts-last)/1000):0;last=ts;
+ const sp=w.flags.ffwd?900:speed;acc+=dt*sp;let n=0;
+ while(acc>=C.DT&&n<4000){acc-=C.DT;n++;step(w);if(w.flags.ffwd&&w.dg.left<45)w.flags.ffwd=false;if(Math.round(w.t*10)%100===0)sample()}
+ if(n>=4000)acc=0;notes();drawStands();
+ if(ts-tKpi>200){tKpi=ts;kpi()}if(ts-tChart>800){tChart=ts;charts()}
+ requestAnimationFrame(frame)}
+{reset();
+ $("rx").addEventListener("change",reset);
+ for(const b of $("spd").querySelectorAll("button"))b.addEventListener("click",()=>{speed=+b.dataset.s;for(const c of $("spd").querySelectorAll("button"))c.setAttribute("aria-pressed",c===b)});
+ for(const b of $("sc").querySelectorAll("button"))b.addEventListener("click",()=>{const e=b.dataset.e;if(e==="reset")reset();else setEvent(w,e)});
+ const doAck=()=>{if(w.dg.alarm!==OK){ack(w);push("",VAR.ackTxt)}};
+ $("ack").addEventListener("click",doAck);
+ $("tm").addEventListener("click",()=>setTarget(w,w.dg.target-5));$("tp").addEventListener("click",()=>setTarget(w,w.dg.target+5));
+ if(VAR.demo){$("ju").addEventListener("click",()=>setTarget(w,w.dg.target+5));$("jd").addEventListener("click",()=>setTarget(w,w.dg.target-5));$("jp").addEventListener("click",doAck);document.querySelector(".tg").style.display="none"}
+ new ResizeObserver(charts).observe($("c1"));
+ requestAnimationFrame(frame)}
+
+}</script>
+</body></html>

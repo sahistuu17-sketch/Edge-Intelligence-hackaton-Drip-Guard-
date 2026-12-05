@@ -1,15 +1,12 @@
-# ML (Edge Impulse)
+# ML (v3, debit)
 
-- `data/` – înregistrările de pe bancul de test (CSV). Datele brute mari merg în `data/raw/` (ignorat de git).
-- `notebooks/` – explorare, dacă e nevoie.
-- `models/` – zip-ul exportat din Edge Impulse (biblioteca Arduino), pentru arhivă.
+Totul e în `laptop_ai.py` (strângere date, antrenare, evaluare cinstită, export pentru ESP32, Plan B live). Pași: `docs/montaj.md`, pasul 13.
 
-**Clase:** `normal`, `tub_indoit`, `ac_blocat`, `infiltratie`, `pacient_miscat`, `linie_smulsa`. Dacă modelul confundă `tub_indoit` cu `ac_blocat`, comasați-le în `ocluzie`.
+**Clase:** `normal`, `branula_se_infunda`, `tub_indoit`, `punga_coborata`, `pacient_miscat`.
 
-**Semnale (8 axe, 10 Hz):** dpm, greutate, debitCantar, aer, tSite, tRef, z, unghi (vezi `logCsv()` din firmware).
+**Semnale (protocol v3, 10 Hz):** din linia Uno-ului se folosesc debit / țintă, poziția clemei și secundele de la ultima picătură, pe ferestre de 20 s (16 caracteristici, aceleași în `features()` și în `dg_features.h`).
 
-**Flux:** ESP32 cu `LOG_CSV 1` → Edge Impulse (data forwarder sau upload CSV) → fereastră 20 s, pas 2 s → antrenare → Deployment → Arduino library → `firmware/esp32/ml/`.
+- `data/` – înregistrările de pe stand (`eticheta_HHMMSS.csv`). `data/test/` – înregistrări păstrate deoparte pentru cifra din pitch.
+- `python laptop_ai.py demo-model` – modelul de probă din date sintetice (doar ca să compileze; nu e cifră de pitch).
 
-Păstrați un set de test cinstit: înregistrări făcute în altă zi sau de alt coleg, pe care modelul nu le vede la antrenare. Cifra din pitch vine de acolo.
-
-Ca să testați fluxul înainte de banc: `simulation/simulator.py --csv` (vezi `simulation/README.md`).
+AI-ul doar avertizează. Clema o mișcă doar Uno-ul, după praguri fixe.

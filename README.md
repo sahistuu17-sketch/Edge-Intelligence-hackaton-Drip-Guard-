@@ -2,17 +2,23 @@
 
 > **Hackathon, track Embedded.** Tema: *Edge Intelligence – Hardware That Detects, Predicts & Acts Locally*
 
-Un clip pe perfuzia gravitațională care numără picăturile, cântărește punga, vede aerul din tub, reglează singur debitul strângând tubul cu un servo și sună alarma când ceva merge prost. **Totul se decide pe dispozitiv, fără cloud.** Un model AI care rulează pe cip (Edge Impulse) recunoaște situații ca linia smulsă sau infiltrația și trimite alertă pe telefon.
+**DEBIT PRECIS pe o perfuzie gravitațională, la o fracțiune din prețul unei pompe.** Un clip care numără picăturile, reglează singur debitul strângând tubul cu un servo (PID pe debit și pe volum), dă o doză exactă („100 ml în 60 min”), se oprește la aer, la pungă goală și la doza terminată și sună când perfuzia s-a oprit (branulă blocată). **Totul se decide pe dispozitiv, fără cloud.** ESP32 prezice când se termină punga/doza și când clema nu mai poate ține debitul („ridicați punga în ~X min”), iar un model AI pe cip recunoaște din timp branula care se înfundă, tubul îndoit sau punga coborâtă.
+
+v3 (5 dec seara), după feedbackul unui chirurg: fără senzor de temperatură. Detalii în [`docs/v3_flux.md`](docs/v3_flux.md).
 
 Prima piață: clinici veterinare și simulatoare de training (fără certificare MDR). Îngrijirea la domiciliu a oamenilor vine mai târziu.
+
+## Versiunea de hackathon (Uno + ESP32)
+
+Uno face partea de siguranță (picături, aer, clemă), ESP32 face AI-ul pe cip, Wi-Fi și alerta pe telefon. Punga: 250 ml. Montaj pas cu pas, protocol și GitHub: [`docs/montaj.md`](docs/montaj.md). Schema: [Uno](hardware/wiring/breadboard_placa1_uno_fara_scurgere.png), [LCD](hardware/wiring/breadboard_placa2_lcd.png), [ESP32-S3](hardware/wiring/breadboard_placa3_esp32s3_v3_flux.png), [cutia](hardware/cutie/cutie_v3.png).
 
 ## Cum funcționează
 
 | | Ce face | Unde e în cod |
 |---|---|---|
-| **Detect** | picături (IR), greutatea pungii (HX711), aer în tub (IR), temperatură și impedanță la branulă | `firmware/esp32/` |
-| **Predict** | model Edge Impulse pe 8 semnale × 20 s: `normal`, `tub_indoit`, `ac_blocat`, `infiltratie`, `pacient_miscat`, `linie_smulsa` | `ml/`, `firmware/esp32/ml/` |
-| **Act** | PID pe servo ține debitul la țintă; pragurile de siguranță închid tubul instant; buzzer + notificare ntfy pe telefon | `firmware/esp32/` |
+| **Detect** | picături (LDR), aer în tub (LDR), perfuzie oprită, volum dat vs planificat | `firmware/uno/dripguard_uno_kit/` |
+| **Predict** | timp până la pungă/doză goală, „ridicați punga în ~X min” (tendința clemei), RandomForest pe cip pe 20 s: `normal`, `branula_se_infunda`, `tub_indoit`, `punga_coborata`, `pacient_miscat` | `firmware/esp32/dripguard_bridge/`, `ml/laptop_ai.py` |
+| **Act** | PID pe servo ține debitul și recuperează volumul rămas în urmă (max ±20 %); pragurile fixe închid tubul la aer, pungă goală, doză terminată; buzzer, releu, notificare ntfy | `firmware/uno/dripguard_uno_kit/` |
 
 Regula de siguranță: **pragurile fixe pot închide tubul, AI-ul doar alertează.**
 

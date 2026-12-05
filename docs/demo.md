@@ -1,22 +1,22 @@
-# Demo (3 minute)
+# Demo v3 (3 minute): debit precis
 
 Un om vorbește, unul acționează pe banc. Repetați de minimum 5 ori, cu cronometru.
 
 | Timp | Ce spui | Ce face colegul | Ce vede juriul |
 |---|---|---|---|
-| 0:00–0:20 | „Asta e o perfuzie gravitațională, ca acasă la un pacient sau într-o clinică veterinară. Asistentul numără picăturile cu ceasul și apoi pleacă.” | Arată bancul și brațul | Bancul, dashboard verde |
-| 0:20–0:50 | „Setez 150 ml/h. DripGuard găsește singur poziția.” | Setează ținta din dashboard | Servo se mișcă, debitele converg spre țintă |
-| 0:50–1:20 | „A intrat aer în tub.” | Ridică punga sau introduce o bulă cu o seringă | Tubul se închide sub o secundă, buzzer, banner roșu, telefon |
-| 1:20–1:30 | „Asistentul confirmă.” | Apasă „Confirm alarma” | Verde din nou |
-| 1:30–2:20 | „Pisicile își smulg linia. Un model AI care rulează pe cip, fără internet, îl recunoaște.” | Smulge branula din braț | Tub închis, „linie_smulsa 9x%”, telefon |
-| 2:20–3:00 | „Totul costă sub 300 de lei în componente, față de mii de lei o pompă de perfuzie. Pe datele de test: X% acuratețe.” | Ridică dispozitivul | Slide-ul cu rezultatele |
+| 0:00–0:25 | „Unele medicamente trebuie date exact în 1–2 ore. Pompele cu seringă sunt scumpe și stau mai ales pe ATI. Restul spitalului numără picături cu ceasul.” | Arată perfuzia cu cutia DripGuard pe stativ | Dashboard verde |
+| 0:25–1:00 | „Îi spun: 50 ml în 30 de minute. DripGuard găsește singur poziția clemei.” | Din dashboard: doză 50 ml / 30 min | Debitul converge la țintă, graficul „ml dați” lipit de „ml planificați”, „Doza se termină în ~30 min” |
+| 1:00–1:30 | „Punga a fost coborâtă, cum se întâmplă când pacientul e mutat. O perfuzie normală ar încetini. DripGuard compensează.” | Coboară punga 30 cm | Debitul scade, clema se deschide, debitul revine; AI: `punga_coborata` |
+| 1:30–2:05 | „Complicația nr. 1, spusă de un chirurg: perfuzia nu mai merge din cauza branulei.” | Strânge tubul sub clemă | AI avertizează `branula_se_infunda` înainte de oprire; apoi „PERFUZIE OPRITA”, buzzer, telefon |
+| 2:05–2:25 | „Aer în tub: clema se închide sub o secundă.” | Bulă de aer cu seringa | Banner roșu, clema închisă, telefon |
+| 2:25–3:00 | „Pe banc: X % eroare față de Y % la reglaj manual. Totul pe cip, fără internet, sub 300 de lei în componente.” | Ridică cutia | Slide-ul cu rezultatele |
 
 ## Pregătire
-- Dashboard pe ecran mare, telefonul cu ntfy vizibil lângă banc.
-- Un click pe pagină la început, altfel browserul nu pornește sunetul.
-- Dacă Wi-Fi-ul cade, ESP32 continuă să regleze și să sune local. Spuneți asta: e chiar mesajul „Edge Intelligence”.
+- Dashboard pe ecran mare, telefonul cu ntfy vizibil. Un click pe pagină la început (pentru sunet).
+- Pentru „punga coborâtă”: punga pe un cârlig pe care îl puteți coborî repede.
+- Dacă Wi-Fi-ul cade, Uno continuă să regleze și să sune local. Spuneți asta: e chiar mesajul „Edge Intelligence”.
 
 ## Plan B
-1. Filmați demo-ul complet cu o zi înainte. Dacă ceva cade live: „vă arăt înregistrarea de aseară”.
-2. A doua placă ESP32 programată și un alimentator de rezervă.
-3. Simulatorul (`simulation/`) rulează pe orice laptop. Folosiți-l doar ca rezervă și spuneți că e simulare.
+1. Filmați demo-ul complet cu o seară înainte.
+2. `python ml/laptop_ai.py COM5 run` + `dashboard/index.html?ip=localhost:8081` (AI pe laptop).
+3. Simulatorul (`simulation/`), spunând că e simulare.
