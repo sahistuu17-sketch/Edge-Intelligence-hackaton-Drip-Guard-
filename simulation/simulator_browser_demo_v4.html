@@ -232,13 +232,15 @@ function checkSafety(w,L){
   else if(L.left<C.EMPTY)setAlarm(w,L,EMPTY,true);
   else if(L.dose>0&&L.given>=L.dose)setAlarm(w,L,DOSE_DONE,true);
   else if(L.alarm===STOPPED&&!back){}
-  else if(L.lastDrop>=0&&L.pos<95&&since>stopAfterS(L))setAlarm(w,L,STOPPED,false);
+  else if(L.lastDrop>=0&&L.pos<95&&since>stopAfterS(L)&&w.t-(L.ackT??-1e9)>stopAfterS(L))setAlarm(w,L,STOPPED,false);
   else if(L.freeSince>=0&&w.t-L.freeSince>5)setAlarm(w,L,FREE_FLOW,false);
   else if(L.lowSince>=0&&w.t-L.lowSince>C.LOWFLOW_S)setAlarm(w,L,LOW_FLOW,false);
   else if(L.left<C.LOW)setAlarm(w,L,BAG_LOW,false);
   else setAlarm(w,L,OK,false)}
 function pidStep(w,L,dt){
-  if(sinceDrop(w,L)>3*60/tDpm(L))return;            // anti-bolus: nu curge, nu deschidem la nesfârșit
+  if(sinceDrop(w,L)>3*60/tDpm(L)){                   // anti-bolus: nu curge, nu deschidem la nesfârșit
+    if(L.pos>=95&&L.goodPos<95){L.integ=(L.goodPos-C.START)/C.KI;L.posF=L.goodPos;L.pos=Math.round(L.goodPos)}   // dar nu rămâne închisă pe tăcute
+    return}
   let catchUp=Math.max(-0.2*L.target,Math.min(0.2*L.target,(L.plan-L.given)*60/C.CATCH));
   if(L.dose>0&&L.given>=L.dose-1)catchUp=0;
   const target=(L.target+catchUp)*C.DPM_ML/60,err=L.dpm-target;
@@ -289,7 +291,7 @@ function ack(w){const L=w.dg;if(!w.pw.on)return;
   if(L.alarm===DOSE_DONE){L.dose=0;resetVolume(L)}
   // cine confirmă a rezolvat problema (asistenta a venit): îndreaptă tubul, schimbă branula, scoate aerul
   Object.assign(w.ev,{occl:0,occlOn:false,stop:false,kink:false,air:false,fast:false});
-  L.latched=false;L.alarm=255;setAlarm(w,L,OK,false);L.integ=(L.goodPos-C.START)/C.KI;L.posF=L.goodPos;L.pos=Math.round(L.goodPos);
+  L.ackT=w.t;L.latched=false;L.alarm=255;setAlarm(w,L,OK,false);L.integ=(L.goodPos-C.START)/C.KI;L.posF=L.goodPos;L.pos=Math.round(L.goodPos);
   w.ai.hist=[];w.ai.cls="normal";w.ai.conf=0}
 function setEvent(w,e){const v=w.ev;
   if(e==="occl"){v.occlOn=true;v.occl=0}

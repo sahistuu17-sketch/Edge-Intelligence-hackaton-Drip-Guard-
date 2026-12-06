@@ -1,9 +1,11 @@
-# DripGuard v3: demo-ul pe hardware, pas cu pas (sâmbătă seara)
+# DripGuard v3: demo-ul pe hardware, pas cu pas
+
+> **6 dec dimineața:** senzorul de aer a fost scos (nu e realist). Codul are `USE_AIR 0`, alarma AER nu mai apare, A1 rămâne liber. Pașii despre aer de mai jos se sar.
 
 Fără senzor de nivel / cântar. Volumul din pungă se calculează din picăturile numărate (punga de **250 ml**, trusa **20 pic/ml**).
 Regula: **o piesă odată**. Legi, urci testul, vezi că merge, abia apoi mergi mai departe. Dacă un pas nu trece, trimite poză + ce scrie în Serial Monitor.
 
-Scheme: [Placa 1 Uno](../hardware/wiring/breadboard_placa1_uno_fara_scurgere.png) · [Placa 2 LCD](../hardware/wiring/breadboard_placa2_lcd.png) · [Placa 3 ESP32-S3](../hardware/wiring/breadboard_placa3_esp32s3_v3_flux.png) · [Cutia](../hardware/cutie/cutie_v3.png)
+Schema finală (pentru pitch): [schema_demo_final.png](../hardware/wiring/schema_demo_final.png) · Scheme: [Placa 1 Uno v4 (motor, fără aer)](../hardware/wiring/breadboard_placa1_v4_motor.png) · [Placa 2 LCD](../hardware/wiring/breadboard_placa2_lcd.png) · [Placa 3 ESP32-S3](../hardware/wiring/breadboard_placa3_esp32s3_v3_flux.png) · [Cutia](../hardware/cutie/cutie_v3.png)
 
 ## Ce s-a reparat în cod în seara asta
 
@@ -18,7 +20,7 @@ Scheme: [Placa 1 Uno](../hardware/wiring/breadboard_placa1_uno_fara_scurgere.png
 | Uno | Merge la |
 |---|---|
 | A0 | LDR picături (5V ─ LDR ─ **A0** ─ 10 kΩ ─ GND). LED alb: 5V ─ 220 Ω ─ LED ─ GND |
-| A1 | LDR aer, la fel ca mai sus |
+| A1 | liber (senzorul de aer a fost scos pe 6 dec) |
 | A2 | joystick VRy (VRx liber) |
 | D13 | joystick SW |
 | D9, A3, A4, A5 | clema cu motor: ULN2003 IN1, IN2, IN3, IN4 (firul de semnal care mergea la servo pe D9 merge acum la IN1; ULN2003 „+” la 5V, „−” la GND) |
@@ -49,7 +51,6 @@ Pentru fiecare: Tools → Board „Arduino Uno”, portul Uno-ului, Upload, apoi
 | 1.1 | joystick | `tests/test_joystick` | sus < 300, jos > 700, apăsat = 1 |
 | 1.2 | clema cu motor (ULN2003) | `tests/test_stepper` | vezi Pasul 2 (calibrare clemă) |
 | 1.3 | senzor picături | `tests/test_drop_sensor` | vezi Pasul 3 (calibrare picături) |
-| 1.4 | senzor aer | `tests/test_air` | tub plin: diferenta < 30; bulă: > 100 |
 | 1.5 | buzzer (+ releu) | `tests/test_buzzer_relay` | bip o dată pe secundă |
 | 1.6 | LCD + potențiometru | `tests/test_lcd` | apare „DripGuard OK” (dacă vedeți pătrate, rotiți potențiometrul) |
 
@@ -144,12 +145,14 @@ Ordinea contează: **calibrați în cutie**, pentru că pozițiile se schimbă.
 ## Pasul 7b: dashboard-ul live cu Arduino prin USB (fără ESP32, fără Wi-Fi)
 
 1. Uno legat la laptop prin USB, sketch-ul mare urcat. **Închideți Serial Monitor** din Arduino IDE (altfel portul e ocupat).
-2. Deschideți `D:\Hackaton\dashboard\index.html` în **Chrome** sau **Edge** (dublu click, apoi „Open with Chrome”).
-3. Click pe **„Conectează prin USB”** → alegeți portul Uno (COMx) → Connect.
+2. Deschideți `D:\Hackaton\dashboard\demo_live.html` (dashboard-ul pentru juriu, cu toate cazurile și jurnalul) în **Chrome** sau **Edge**. Varianta veche `index.html` merge la fel.
+3. Click pe **„Conectează placa (USB)”** → alegeți portul Uno (COMx) → Connect.
 4. Uno se resetează la conectare (e normal): 8 s „Agata punga...” / „Reluare perfuzie”, apoi pe ecran apar debitul, clema, volumul dat față de plan și graficele, de 2 ori pe secundă.
 5. Butoanele merg direct la Uno: „Setează” debitul, „Pornește doza” (ex. 50 ml în 30 min), „Confirm alarma”.
 6. Un click oriunde pe pagină la început, ca să meargă sunetul alarmei.
 7. Cu ESP32 legat: alegeți portul ESP32 în loc de Uno (vin aceleași linii) sau `index.html?ip=<IP ESP32>` pe Wi-Fi, ca să apară și AI-ul.
+
+**Demo fără perfuzie (fără apă):** în `demo_live.html`, după conectare, butonul „Picături simulate: PORNIT” face Uno-ul să calculeze picăturile din poziția reală a clemei, deci motorul se mișcă de-adevăratelea. Butoanele de sub el (perfuzie oprită, branula se înfundă, tub îndoit, punga coborâtă, pacient mișcat, aer, punga ~goală, punga goală, tub scos din clemă) declanșează fiecare caz. Pentru cardurile AI, legați dashboard-ul la **portul ESP32** (Uno rămâne în USB doar pentru curent): ESP32 trimite mai departe datele și comenzile și adaugă predicțiile AI.
 
 Simulatorul (`simulation/simulator_browser_demo_v4.html`) rămâne pentru explicații și Plan B: arată aceleași funcții fără hardware.
 

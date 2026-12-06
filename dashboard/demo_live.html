@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><title>DripGuard – demo live</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- DripGuard: dashboard pentru juriu. Se leagă prin USB (Web Serial, Chrome/Edge) la Arduino Uno sau la ESP32-S3
+     (aceeași linie v3 cu 10 valori; de la ESP32 vin în plus liniile „# AI: clasa 0.87”). Fără internet, fără biblioteci.
+     Butonul „Mod simulare” merge fără placă (Plan B) și spune clar pe ecran că e simulare. -->
+<style>
+:root{--bg:#0b1220;--card:#131c2e;--line:#24324a;--ink:#e5edf7;--mut:#8ea0b8;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--info:#2563eb}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:20px;margin:0 12px 0 0}
+button,input{font-size:16px;padding:7px 12px;border-radius:8px;border:1px solid #3b4a63;background:#1b2740;color:var(--ink)}
+button{cursor:pointer}button:hover{background:#26365a}
+button.main{background:var(--info);border-color:var(--info);font-weight:600}
+#src{margin-left:auto;color:var(--mut);font-size:14px}
+#status{margin:12px 16px;border-radius:14px;padding:18px 22px;display:flex;align-items:center;gap:20px;background:var(--ok);transition:background .3s}
+#status .big{font-size:42px;font-weight:800;letter-spacing:.5px}
+#status .why{font-size:18px;opacity:.95}
+#status.warn{background:var(--warn)}#status.bad{background:var(--bad);animation:pl 1s infinite}#status.idle{background:#334155}
+@keyframes pl{50%{filter:brightness(1.25)}}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:0 16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile small{color:var(--mut);font-size:14px}.tile b{display:block;font-size:34px;margin:4px 0}
+.barw{height:12px;background:#0f172a;border-radius:6px;overflow:hidden;margin-top:6px}.bar{height:100%;background:var(--info);width:0;transition:width .3s}
+.main2{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;padding:12px 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:16px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+canvas{width:100%;height:240px;display:block}
+.cases{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.case{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#0f172a;opacity:.55;transition:all .3s}
+.case .n{font-weight:700;font-size:15px}.case .d{font-size:12px;color:var(--mut);margin-top:2px}.case .c{font-size:12px;color:var(--mut);margin-top:4px}
+.case.on{opacity:1;transform:scale(1.03)}.case.on.k-ok{background:#14532d;border-color:var(--ok)}
+.case.on.k-warn{background:#78350f;border-color:var(--warn)}.case.on.k-bad{background:#7f1d1d;border-color:var(--bad)}.case.on.k-ai{background:#1e3a8a;border-color:#60a5fa}
+.case.seen{opacity:.85}
+#log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;font-size:15px}
+#log li{padding:6px 4px;border-bottom:1px solid var(--line);display:flex;gap:10px}
+#log time{color:var(--mut);font-variant-numeric:tabular-nums;min-width:64px}
+#log .bad{color:#fca5a5}#log .warn{color:#fcd34d}#log .ok{color:#86efac}#log .ai{color:#93c5fd}#log .cmd{color:#c4b5fd}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 16px 8px}
+#simbar{display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:0 16px 12px}
+#simbar button{background:#2b2140;border-color:#6d28d9}
+#simtag{display:none;background:#6d28d9;padding:4px 10px;border-radius:6px;font-weight:700}
+.leg span{display:inline-block;margin-right:14px;font-size:13px;color:var(--mut)}.leg i{display:inline-block;width:14px;height:4px;margin-right:5px;vertical-align:middle}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}.main2{grid-template-columns:1fr}.cases{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header>
+ <h1>DripGuard · debit precis pe perfuzie gravitațională</h1>
+ <button class="main" onclick="connectUsb()">Conectează placa (USB)</button>
+ <button onclick="startSim()">Mod simulare</button>
+ <span id="simtag">SIMULARE</span>
+ <span id="src">neconectat</span>
+</header>
+
+<div id="status" class="idle"><div class="big" id="sBig">Așteaptă placa</div><div class="why" id="sWhy">Apăsați „Conectează placa (USB)” și alegeți portul Arduino-ului (sau al ESP32).</div></div>
+
+<div class="grid">
+ <div class="tile"><small>Debit măsurat</small><b id="tMlh">–</b><small>ml/h · țintă <span id="tTg">–</span> ml/h</small></div>
+ <div class="tile"><small>Clema (motor 28BYJ-48)</small><b id="tPos">–</b><small id="tSteps">% închisă</small><div class="barw"><div class="bar" id="bPos"></div></div></div>
+ <div class="tile"><small>Volum dat / planificat</small><b id="tVol">–</b><small id="tAcc">precizie –</small></div>
+ <div class="tile"><small>Rămas în pungă</small><b id="tLeft">–</b><small id="tEta">se termină în –</small><div class="barw"><div class="bar" id="bLeft" style="background:#0ea5e9"></div></div></div>
+ <div class="tile"><small id="tDoseL">Doză</small><b id="tDose">continuu</b><small id="tSince">ultima picătură –</small><div class="barw"><div class="bar" id="bDose" style="background:#a855f7"></div></div></div>
+</div>
+
+<div class="main2">
+ <div class="panel"><h2>Debit și clemă, ultimele 5 minute</h2>
+  <canvas id="cv" width="1400" height="480"></canvas>
+  <div class="leg"><span><i style="background:#22c55e"></i>debit măsurat (ml/h)</span><span><i style="background:#e5edf7"></i>țintă</span><span><i style="background:#f59e0b"></i>clemă % închisă</span><span><i style="background:#ef4444"></i>alarmă</span></div>
+ </div>
+ <div class="panel"><h2>Jurnal de evenimente</h2><ul id="log"></ul></div>
+</div>
+
+<div class="panel" style="margin:0 16px 12px"><h2>Toate cazurile pe care le detectează (se aprind live)</h2><div class="cases" id="cases"></div></div>
+
+<div class="ctl">
+ Țintă: <input id="iT" type="number" value="100" min="20" max="250" style="width:90px"> ml/h <button onclick="cmd('T'+iT.value)">Setează</button>
+ &nbsp; Doză: <input id="iD" type="number" value="10" style="width:80px"> ml în <input id="iM" type="number" value="5" style="width:70px"> min
+ <button onclick="cmd('D'+iD.value+','+iM.value)">Pornește doza</button> <button onclick="cmd('D0,0')">Anulează doza</button>
+ <button onclick="cmd('A')" style="background:#7f1d1d;border-color:#dc2626">Confirm alarma</button>
+</div>
+<div id="simbar"><b id="demoT">Demo fără perfuzie:</b>
+ <button id="bDrops" onclick="toggleDrops()" style="background:#065f46;border-color:#10b981">Picături simulate: OPRIT</button>
+ <button onclick="demo('s')">Perfuzie oprită</button>
+ <button onclick="demo('o')">Branula se înfundă (AI)</button>
+ <button onclick="demo('k')">Tub îndoit (AI)</button>
+ <button onclick="demo('d')">Punga coborâtă (AI + debit mic)</button>
+ <button onclick="demo('m')">Pacient mișcat (AI)</button>
+ <button onclick="demo('l')">Punga ~goală</button>
+ <button onclick="demo('e')">Punga goală</button>
+ <button onclick="demo('f')">Tub scos din clemă</button>
+ <button onclick="demo('r')">Normal</button>
+</div>
+
+<script>
+// ---- Protocol v3 (firmware/uno/dripguard_uno_kit): doza,rest,mlh,tinta,poz,alarma,aer,dat,plan,secFaraPicatura
+const STEPS_CLOSED = 1800, EMPTY_ML = 15;
+const ALARMS = [
+ {n:"OK",               k:"ok",  d:"Debitul e la țintă. Clema reglează singură."},
+ {n:"PUNGA ~GOALA",     k:"warn",d:"Mai puțin de 40 ml în pungă: pregătiți punga următoare."},
+ {n:"DEBIT MIC:RIDICA", k:"warn",d:"Clema e complet deschisă și tot nu ajunge debitul: ridicați punga."},
+ {n:"DOZA TERMINATA",   k:"bad", d:"Doza programată a intrat. Clema s-a închis singură."},
+ {n:"AER IN TUB!",      k:"bad", d:"(nefolosit: senzorul de aer a fost scos)", hide:true},
+ {n:"PUNGA GOALA!",     k:"bad", d:"Punga s-a golit: clema s-a închis ca să nu intre aer."},
+ {n:"PERFUZIE OPRITA",  k:"bad", d:"Nu mai cad picături: branula sau tubul e blocat."},
+ {n:"CURGERE LIBERA",   k:"bad", d:"Curge prea repede deși clema e închisă: tubul a ieșit din clemă."}];
+const AI = {branula_se_infunda:"Branula se înfundă (AI)",tub_indoit:"Tub îndoit (AI)",punga_coborata:"Punga coborâtă (AI)",pacient_miscat:"Pacient mișcat (AI)"};
+const AI_D = {branula_se_infunda:"Picăturile se răresc treptat, înainte de oprire.",tub_indoit:"Debitul cade brusc și revine.",punga_coborata:"Presiunea a scăzut, clema compensează.",pacient_miscat:"Variație scurtă de debit."};
+const $ = id => document.getElementById(id);
+let writer = null, mode = null, last = null, lastAlarm = -1, hist = [], counts = {}, ai = {c:"normal", p:0, t:0}, audio;
+
+// ---- cazurile
+(function(){ let h=""; ALARMS.forEach((a,i)=>{ if(a.hide){ h+=`<div id="c${i}" style="display:none"><span id="cc${i}"></span></div>`; return; } h+=`<div class="case k-${a.k}" id="c${i}"><div class="n">${a.n}</div><div class="d">${a.d}</div><div class="c" id="cc${i}">nu a apărut</div></div>`; });
+ Object.keys(AI).forEach(k=>{ h+=`<div class="case k-ai" id="c_${k}"><div class="n">${AI[k]}</div><div class="d">${AI_D[k]}</div><div class="c" id="cc_${k}">vine de la ESP32 (legați dashboard-ul la portul ESP32)</div></div>`; });
+ $("cases").innerHTML=h; })();
+
+function hhmmss(){ return new Date().toLocaleTimeString('ro-RO'); }
+function log(txt, cls){ const li=document.createElement('li'); li.innerHTML=`<time>${hhmmss()}</time><span class="${cls}">${txt}</span>`; $("log").prepend(li); while($("log").children.length>80) $("log").lastChild.remove(); }
+function beep(){ try{ audio = audio || new AudioContext(); const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=880; g.gain.value=.15; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+.35);}catch(e){} }
+document.body.addEventListener('click',()=>{ try{ audio = audio || new AudioContext(); audio.resume(); }catch(e){} });
+function fmtMin(m){ if(m==null||!isFinite(m)) return "–"; if(m<1) return "sub 1 min"; return m<90? Math.round(m)+" min" : Math.floor(m/60)+" h "+String(Math.round(m%60)).padStart(2,"0")+" min"; }
+
+function onRow(r){
+  last = r;
+  const a = ALARMS[r.alarm] ? r.alarm : 0, A = ALARMS[a];
+  if (a !== lastAlarm){
+    if (lastAlarm >= 0 || a !== 0) log((a===0?"Revenit la normal: ":"ALARMĂ: ")+A.n+" — "+A.d, A.k);
+    if (a !== 0){ counts[a]=(counts[a]||0)+1; $("cc"+a).textContent=`de ${counts[a]} ori · ultima ${hhmmss()}`; $("c"+a).classList.add('seen'); if(A.k==="bad") beep(); }
+    lastAlarm = a;
+  }
+  for (let i=0;i<ALARMS.length;i++) $("c"+i).classList.toggle('on', i===a);
+  const st=$("status"); st.className = A.k==="ok" ? "" : A.k; $("sBig").textContent=A.n; $("sWhy").textContent=A.d;
+  if (a===0 && ai.c!=="normal" && Date.now()-ai.t<6000){ st.className="warn"; $("sBig").textContent="ATENȚIE (AI)"; $("sWhy").textContent=AI[ai.c]+": "+AI_D[ai.c]+" Doar avertizare, clema nu e atinsă."; }
+  if (lastTg!==null && Math.abs(r.target-lastTg)>=1){ const t=`Țintă nouă: ${r.target.toFixed(0)} ml/h (joystick sau buton). Clema se reglează.`; const f=$("log").firstChild; if(f && Date.now()-tgLogT<3000 && f.dataset.tg) f.querySelector('span').textContent=t; else { log(t,"ok"); $("log").firstChild.dataset.tg=1; } tgLogT=Date.now(); }
+  lastTg = r.target;
+  $("tMlh").textContent = r.mlh.toFixed(0); $("tTg").textContent = r.target.toFixed(0);
+  $("tPos").textContent = r.pos.toFixed(0)+" %"; $("tSteps").textContent = `închisă · ~${Math.round(r.pos*STEPS_CLOSED/100)} / ${STEPS_CLOSED} pași`; $("bPos").style.width=r.pos+"%";
+  $("tVol").textContent = `${r.given.toFixed(1)} / ${r.plan.toFixed(1)} ml`;
+  $("tAcc").textContent = r.plan>=2 ? `precizie ${((r.given-r.plan)/r.plan*100>=0?"+":"")}${((r.given-r.plan)/r.plan*100).toFixed(1)} % față de plan` : "precizie: după primii ml";
+  $("tLeft").textContent = Math.max(0,r.left).toFixed(0)+" ml";
+  $("tEta").textContent = "se termină în "+(r.mlh>5? fmtMin((r.left-EMPTY_ML)/r.mlh*60) : "–");
+  $("bLeft").style.width = Math.max(0,Math.min(100, r.left/(window.BAG||Math.max(250,r.left))*100))+"%";
+  if (r.dose>0){ $("tDoseL").textContent="Doză programată"; $("tDose").textContent=`${r.given.toFixed(1)} / ${r.dose.toFixed(0)} ml`; $("bDose").style.width=Math.min(100,r.given/r.dose*100)+"%"; }
+  else { $("tDoseL").textContent="Doză"; $("tDose").textContent="continuu"; $("bDose").style.width="0"; }
+  $("tSince").textContent = "ultima picătură acum "+r.since.toFixed(1)+" s";
+  hist.push({mlh:r.mlh,tg:r.target,pos:r.pos,al:ALARMS[a].k==="bad"}); if(hist.length>3000) hist.shift();
+}
+
+function onAi(cls, p){
+  const prev = ai.prev; ai = {c:cls, p, t:Date.now(), prev};
+  for (const k in AI) $("c_"+k).classList.toggle('on', k===cls && p>=0.7);
+  if (cls!=="normal" && AI[cls] && p>=0.7){ const el=$("cc_"+cls); const n=(counts[cls]||0)+(prev===cls?0:1); counts[cls]=n; el.textContent=`de ${n} ori · ultima ${hhmmss()} · ${Math.round(p*100)} %`; if(prev!==cls) log(`AI pe ESP32: ${AI[cls]} (${Math.round(p*100)} %). Doar avertizare.`,"ai"); }
+  ai.prev = (p>=0.7)? cls : prev;
+}
+
+let lastTg=null, tgLogT=0;
+function parseLine(line){
+  line=line.trim(); if(!line) return;
+  if (line.startsWith('#')){ const m=line.match(/^#\s*AI:\s*(\w+)\s+([\d.]+)/); if(m) onAi(m[1], parseFloat(m[2])); return; }
+  const p=line.split(',').map(Number); if(p.length!==10||p.some(isNaN)) return;
+  const [dose,left,mlh,target,pos,alarm,air,given,plan,since]=p;
+  onRow({dose,left,mlh,target,pos,alarm,air,given,plan,since});
+}
+
+// ---- grafic
+function draw(){
+  const c=$("cv"), g=c.getContext('2d'), W=c.width, H=c.height, pad=40; g.clearRect(0,0,W,H);
+  const h=hist.slice(-3000), n=h.length; const ymax=Math.max(150, ...h.map(x=>x.tg*1.6));   // scara după țintă; vârfurile (pornire, curgere liberă) se taie sus
+  g.strokeStyle="#24324a"; g.fillStyle="#8ea0b8"; g.font="22px system-ui"; g.lineWidth=1;
+  for(let i=0;i<=4;i++){ const y=pad+(H-2*pad)*i/4; g.beginPath(); g.moveTo(pad,y); g.lineTo(W-10,y); g.stroke(); g.fillText(Math.round(ymax*(1-i/4)),2,y+7); }
+  if(n<2){ requestAnimationFrame(draw); return; }
+  const X=i=>pad+(W-pad-10)*i/Math.max(n-1,1), Y=v=>pad+(H-2*pad)*(1-Math.min(v,ymax)/ymax), Yp=v=>pad+(H-2*pad)*(1-v/100);
+  g.fillStyle="rgba(239,68,68,.18)"; h.forEach((x,i)=>{ if(x.al) g.fillRect(X(i),pad,(W-pad)/n+1,H-2*pad); });
+  const line=(f,col,w,yf)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); h.forEach((x,i)=>i?g.lineTo(X(i),yf(f(x))):g.moveTo(X(i),yf(f(x)))); g.stroke(); };
+  line(x=>x.pos,"#f59e0b",3,Yp); line(x=>x.tg,"#e5edf7",3,Y); line(x=>x.mlh,"#22c55e",4,Y);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// ---- USB (Web Serial): Uno sau ESP32, 115200
+async function connectUsb(){
+  if(!('serial' in navigator)){ alert("Web Serial merge doar în Chrome sau Edge."); return; }
+  let port; try{ port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); }
+  catch(e){ alert("Nu s-a putut deschide portul. Închideți Serial Monitor din Arduino IDE și încercați din nou.\n"+e.message); return; }
+  sim.stop(); mode="usb"; $("simtag").style.display="none"; $("simbar").style.display="flex"; $("demoT").textContent="Demo pe placă, fără perfuzie (motorul real se mișcă):";
+  $("src").textContent="sursa: placa prin USB (live)"; log("Conectat la placă prin USB. Uno pornește în ~8 s.","ok");
+  $("sBig").textContent="Pornește..."; $("sWhy").textContent="Uno se resetează la conectare: 8 s „Agata punga...” pe LCD.";
+  const enc=new TextEncoderStream(); enc.readable.pipeTo(port.writable); writer=enc.writable.getWriter();
+  const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader(); let buf="";
+  try{ for(;;){ const {value,done}=await rd.read(); if(done) break; buf+=value; let i; while((i=buf.indexOf('\n'))>=0){ parseLine(buf.slice(0,i)); buf=buf.slice(i+1); } } }
+  catch(e){ log("Legătura USB s-a întrerupt: "+e.message,"bad"); $("status").className="idle"; $("sBig").textContent="Placa deconectată"; $("sWhy").textContent="Uno continuă singur să regleze și să sune local. Reconectați cablul și apăsați din nou „Conectează placa”."; }
+}
+function cmd(s){
+  if(mode==="usb" && writer){ writer.write(s+"\n"); log("Comandă trimisă la Uno: "+s,"cmd"); }
+  else if(mode==="sim"){ sim.cmd(s); log("Comandă (simulare): "+s,"cmd"); }
+  else alert("Conectați întâi placa sau porniți modul simulare.");
+}
+
+// ---- Mod simulare: aceeași logică de alarme ca pe Uno, pentru Plan B. Pe ecran scrie SIMULARE.
+const sim = (function(){
+  let t, s; const KP=0.6, KI=0.06;   // mai rapid decât pe Uno, ca demo-ul să nu dureze
+  function reset(){ s={t:0,target:100,pos:50,integ:0,drops:0,dropsAt:0,plan:0,dose:0,alarm:0,latched:false,since:0,head:1,block:1,bypass:0,air:0,low:0,back:0,free:0,mlh:0,bag:250,good:50}; window.BAG=250; }
+  function pid(){
+    const tdpm=s.target/3, dpm=s.mlh/3;
+    if(s.since>3*60/tdpm){ if(s.pos>=95){ s.pos=s.good; s.integ=(s.good-50)/KI; } return; }   // nu curge: anti-bolus; clema închisă de noi = o redeschidem
+    const err=dpm-tdpm; if(Math.abs(err)<.1*tdpm) s.good=.9*s.good+.1*s.pos; if(Math.abs(err)<1) return;
+    s.integ=Math.max(-100/KI,Math.min(100/KI,s.integ+err*2)); s.pos=Math.max(0,Math.min(100,50+KP*err+KI*s.integ)); }
+  function aiSim(c){ let n=0; const iv=setInterval(()=>{ parseLine(`# AI: ${n<5?c:'normal'} 0.86`); if(++n>6) clearInterval(iv); },2000); }   // doar în SIMULARE
+  function q(){ const open=Math.max(0,1-s.pos/100); return (s.bag-s.drops/20>0? 1:0)*(s.latched?0:1)*(260*s.head*Math.pow(open,1.6)*s.block) + s.bypass; }
+  function tick(){
+    const dt=.1; s.t+=dt;
+    const flow=s.latched? s.bypass : q(); s.mlh += (flow-s.mlh)*.25;
+    const before=Math.floor(s.drops); s.drops+=s.mlh/3600*20*dt; s.since = Math.floor(s.drops)>before ? 0 : s.since+dt;
+    const left=s.bag-s.drops/20, given=(s.drops-s.dropsAt)/20;
+    if(!s.latched) s.plan+=s.target/36000; if(s.dose>0) s.plan=Math.min(s.plan,s.dose);
+    if(!s.latched && Math.round(s.t*10)%20===0) pid();   // la 2 s, ca pidStep() din Uno
+    // alarme, aceeași ordine de priorități ca în checkSafety()
+    const tdpm=s.target/3, stopAfter=Math.max(6,3*60/tdpm);
+    s.low = (s.pos<=2 && s.mlh<.8*s.target)? s.low+dt : 0; s.free=(s.pos>=95 && s.mlh>1.5*s.target)? s.free+dt:0;
+    s.back = (s.since<2*60/tdpm && s.mlh>.5*s.target)? s.back+dt : 0;
+    let a;
+    if(s.latched) a=s.alarm;
+    else if(left<15) a=5; else if(s.dose>0&&given>=s.dose) a=3;
+    else if(s.alarm===6 && s.back<5) a=6;
+    else if(s.pos<95 && s.since>stopAfter) a=6;
+    else if(s.free>5) a=7; else if(s.low>(window.LOWS||15)) a=2; else if(left<40) a=1; else a=0;
+    if(a>=3&&a<=5&&!s.latched){ s.latched=true; s.pos=100; }
+    s.alarm=a;
+    parseLine([s.dose,left,s.mlh,s.target,Math.round(s.pos),a,s.air?180:4,given,s.plan,s.since].map(v=>(+v).toFixed(2)).join(','));
+  }
+  return {
+    start(){ reset(); clearInterval(t); t=setInterval(tick,100); },
+    stop(){ clearInterval(t); },
+    ev(e){ if(e==='reset'){reset();return}
+      if(e==='stop'){ s.block=0; setTimeout(()=>s.block=1,30000); }
+      if(e==='low'){ const d=(s.bag-38)*20-s.drops; s.drops+=d; s.dropsAt+=d; }
+      if(e==='empty'){ const d=(s.bag-15.3)*20-s.drops; s.drops+=d; s.dropsAt+=d; }
+      if(e==='lower'){ s.head=.2; setTimeout(()=>s.head=1,60000); }
+      if(e==='fast'){ s.bypass=400; setTimeout(()=>s.bypass=0,20000); }
+      if(e==='occl'){ let k=0; const iv=setInterval(()=>{ k++; s.block=Math.max(0,1-k/40); if(k===12) aiSim('branula_se_infunda'); if(k>=60){ s.block=1; clearInterval(iv);} },1000); }
+      if(e==='kink'){ let k=0; const iv=setInterval(()=>{ k++; s.block=k%2?.25:1; if(k===3) aiSim('tub_indoit'); if(k>=6){ s.block=1; clearInterval(iv);} },2000); }
+      if(e==='move'){ s.head=.6; setTimeout(()=>s.head=1,3000); aiSim('pacient_miscat'); }
+      if(e==='lower') setTimeout(()=>aiSim('punga_coborata'),6000); },
+    cmd(c){ if(c[0]==='T'){ s.target=Math.max(20,Math.min(250,+c.slice(1))); s.dose=0; s.dropsAt=s.drops; s.plan=0; }
+      if(c[0]==='D'){ const [ml,mn]=c.slice(1).split(',').map(Number); if(ml>0&&mn>0){ s.dose=ml; s.target=Math.max(20,Math.min(250,ml*60/mn)); } else s.dose=0; s.dropsAt=s.drops; s.plan=0; }
+      if(c==='A' && s.alarm){ if(s.alarm===5){ s.drops=0; s.dropsAt=0; s.plan=0; } if(s.alarm===3){ s.dose=0; s.dropsAt=s.drops; s.plan=0; } s.latched=false; s.alarm=0; s.since=0; s.pos=s.good; s.integ=(s.good-50)/KI; } }
+  };
+})();
+// ---- Demo fără perfuzie: pe placă (comenzile S1/S0 și E<x> din dripguard_uno_kit) sau în simularea din pagină
+let dropsOn=false, dropsTimer=null;
+function toggleDrops(){
+  dropsOn=!dropsOn; $("bDrops").textContent="Picături simulate: "+(dropsOn?"PORNIT":"OPRIT");
+  if(mode==="usb"){ cmd(dropsOn?"S1":"S0"); clearInterval(dropsTimer); if(dropsOn) dropsTimer=setInterval(()=>writer&&writer.write("S1\n"),5000); }   // retrimis: Uno se resetează la conectare
+  if(dropsOn) log("Demo pe placă: Uno calculează picăturile din poziția reală a clemei, motorul reglează ca pe o perfuzie.","cmd");
+}
+const DEMO={s:"stop",o:"occl",k:"kink",d:"lower",m:"move",l:"low",e:"empty",f:"fast",r:"reset"};
+function demo(c){
+  if(mode==="usb"){ if(!dropsOn) toggleDrops(); cmd("E"+c); }
+  else if(mode==="sim") sim.ev(DEMO[c]);
+  else alert("Conectați întâi placa sau porniți modul simulare.");
+}
+function startSim(){ if(mode==="usb"){ alert("Sunteți conectați la placă. Reîncărcați pagina pentru simulare."); return; }
+  mode="sim"; $("simtag").style.display="inline-block"; $("simbar").style.display="flex"; $("demoT").textContent="SIMULARE în pagină (fără placă):"; $("bDrops").style.display="none"; $("src").textContent="sursa: SIMULARE (fără placă)";
+  log("Mod simulare pornit (Plan B). Datele NU vin de la placă.","cmd"); sim.start(); }
+</script></body></html>

@@ -171,7 +171,7 @@ class Device:
         self.step_at, self.last_drop_ok = None, None
         self.eta_bag = self.eta_dose = self.raise_in = self.acc = None
         self.batt, self.on, self.warned, self.ma = 100.0, True, False, I_IDLE
-        self.ai_t0, self.off_drops = 0.0, 0
+        self.ai_t0, self.off_drops, self.ack_t = 0.0, 0, -1e9
 
     def log(self, msg):
         if self.verbose:
@@ -279,7 +279,8 @@ class Device:
             self.set_alarm(DOSE_DONE, True)
         elif L.alarm == STOPPED and not back:
             pass                                     # ține alarma
-        elif L.last_drop >= 0 and L.pos < 95 and since > self.stop_after_s():
+        elif (L.last_drop >= 0 and L.pos < 95 and since > self.stop_after_s()
+              and self.t - self.ack_t > self.stop_after_s()):
             self.set_alarm(STOPPED, False)
         elif L.free_since >= 0 and self.t - L.free_since > 5:
             self.set_alarm(FREE_FLOW, False)
@@ -292,8 +293,11 @@ class Device:
 
     def pid_step(self, dt):
         L = self.L
-        if self.since_drop() > 3 * 60 / self.target_dpm():
-            return                                   # anti-bolus: nu curge, nu deschidem la nesfârșit
+        if self.since_drop() > 3 * 60 / self.target_dpm():   # anti-bolus: nu curge, nu deschidem la nesfârșit
+            if L.pos >= 95 and L.good_pos < 95:              # dar nu rămâne închisă pe tăcute
+                L.integ = (L.good_pos - START_POS) / KI
+                L.pos_f, L.pos = L.good_pos, int(round(L.good_pos))
+            return
         catch = max(-0.2 * L.target, min(0.2 * L.target, (L.plan - L.given) * 60 / CATCHUP_MIN))
         if L.dose > 0 and L.given >= L.dose - 1:
             catch = 0
@@ -457,6 +461,7 @@ class Device:
             self.reset_volume()
         # cine confirmă a rezolvat cauza: tubul îndreptat, branula schimbată, aerul scos
         self.ev.update(occl=0.0, occl_on=False, stop=False, kink=False, air=False, fast=False)
+        self.ack_t = self.t
         L.latched = False
         L.alarm = 255
         self.set_alarm(OK, False)

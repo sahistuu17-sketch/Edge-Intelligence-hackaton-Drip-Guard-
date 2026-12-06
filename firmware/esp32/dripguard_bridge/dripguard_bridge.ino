@@ -1,6 +1,6 @@
 // DripGuard v3 — ESP32 „bridge”: PREDICT + alertă. Lucrează lângă Arduino Uno (dripguard_uno_kit v3).
 //
-//   Uno (dripguard_uno_kit) = DETECT + ACT: picături, aer, clemă (PID pe debit și pe volum), buzzer, LCD.
+//   Uno (dripguard_uno_kit) = DETECT + ACT: picături, clemă (PID pe debit și pe volum), buzzer, LCD.
 //                             Doar el închide clema, după praguri fixe.
 //   ESP32 (acest sketch)    = PREDICT, pe cip, fără internet:
 //       - în câte minute se termină punga și doza;
@@ -49,7 +49,7 @@ const float RAISE_WARN_MIN = 15;  // „ridicați punga” când clema ajunge co
 #endif
 
 // aceeași ordine ca TXT[] din sketch-ul Uno și ALARMS din laptop_ai.py
-const char* const ALARM_TXT[] = {"OK", "PUNGA ~GOALA", "DEBIT MIC:RIDICA", "DOZA TERMINATA", "AER IN TUB!",
+const char* const ALARM_TXT[] = {"OK", "PUNGA ~GOALA", "DEBIT MIC:RIDICA", "DOZA TERMINATA", "AER IN TUB!" /* nefolosit din 6 dec */,
                                  "PUNGA GOALA!", "PERFUZIE OPRITA", "CURGERE LIBERA"};
 const int N_ALARMS = sizeof(ALARM_TXT) / sizeof(ALARM_TXT[0]);
 enum { C_DOSE, C_LEFT, C_MLH, C_TARGET, C_POS, C_ALARM, C_AIR, C_GIVEN, C_PLAN, C_SINCE };
@@ -244,7 +244,7 @@ void onWs(uint8_t id, WStype_t type, uint8_t* p, size_t len) {
   }
 }
 
-// Comenzi venite pe USB (de la ml/laptop_ai.py run, Plan B): T, D și A merg mai departe la Uno.
+// Comenzi venite pe USB (dashboard/demo_live.html sau ml/laptop_ai.py run): T, D, A, S, E merg mai departe la Uno.
 void readUsbCmds() {
   static char b[20]; static uint8_t n = 0;
   while (Serial.available()) {
@@ -252,7 +252,7 @@ void readUsbCmds() {
     if (c == '\r') continue;
     if (c != '\n') { if (n < sizeof(b) - 1) b[n++] = c; continue; }
     b[n] = 0; n = 0;
-    if ((b[0] == 'T' || b[0] == 'D') && b[1]) { UnoCmd.print(b); UnoCmd.print('\n'); }
+    if ((b[0] == 'T' || b[0] == 'D' || b[0] == 'S' || b[0] == 'E') && b[1]) { UnoCmd.print(b); UnoCmd.print('\n'); }   // S/E = mod demo fără perfuzie
     else if (b[0] == 'A' && !b[1]) UnoCmd.print("A\n");
   }
 }
